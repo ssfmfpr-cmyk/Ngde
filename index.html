@@ -1,0 +1,2367 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Niğde Kalesi — Şehir Efsaneleri</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; overflow: hidden;
+    background: #0a0a08;
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    cursor: none;
+    user-select: none;
+  }
+  canvas { display: block; }
+
+  /* ---------- HUD top ---------- */
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0;
+    display: flex; justify-content: space-between;
+    padding: 16px 20px;
+    pointer-events: none; z-index: 10;
+  }
+  #hud .panel {
+    background: rgba(20, 16, 8, 0.72);
+    border: 1px solid rgba(214, 168, 84, 0.4);
+    border-radius: 6px;
+    padding: 8px 14px;
+    color: #e8d9b0;
+  }
+  #questPanel {
+    max-width: 280px;
+  }
+  #questPanel .qtitle {
+    font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+    color: #d6a854; margin-bottom: 4px;
+  }
+  #questPanel .qname { font-size: 14px; font-weight: bold; margin-bottom: 2px; }
+  #questPanel .qdesc { font-size: 11px; opacity: 0.8; line-height: 1.4; }
+
+  #statsPanel { text-align: right; font-size: 12px; }
+  #statsPanel div { margin: 2px 0; }
+  #statsPanel .val { color: #fff; font-weight: bold; }
+
+  /* ---------- Minimap ---------- */
+  #minimapWrap {
+    position: fixed; top: 16px; right: 16px;
+    width: 168px; height: 168px;
+    z-index: 11;
+    pointer-events: none;
+  }
+  #minimapWrap.shifted { top: 90px; }
+  #minimap {
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    border: 2px solid #d6a854;
+    box-shadow: 0 0 18px rgba(0,0,0,0.6), inset 0 0 20px rgba(0,0,0,0.4);
+    background: #1a160e;
+  }
+  #minimapLabel {
+    position: absolute; bottom: -18px; width: 100%;
+    text-align: center; font-size: 9px; letter-spacing: 2px;
+    color: #d6a854; text-transform: uppercase;
+  }
+
+  /* ---------- Big map ---------- */
+  #bigMapWrap {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(8, 6, 3, 0.92);
+    z-index: 30;
+    display: none;
+    align-items: center; justify-content: center;
+    flex-direction: column;
+  }
+  #bigMapWrap h2 {
+    color: #e8d9b0; letter-spacing: 6px; font-size: 18px;
+    margin-bottom: 14px; text-transform: uppercase;
+  }
+  #bigMap {
+    border: 3px solid #d6a854;
+    border-radius: 8px;
+    box-shadow: 0 0 40px rgba(214,168,84,0.25);
+  }
+  #bigMapHint {
+    margin-top: 14px; color: #8d8068; font-size: 11px; letter-spacing: 1px;
+  }
+
+  /* ---------- Crosshair ---------- */
+  #crosshair {
+    position: fixed; top: 50%; left: 50%;
+    width: 6px; height: 6px; margin: -3px 0 0 -3px;
+    border-radius: 50%; background: rgba(232, 217, 176, 0.8);
+    box-shadow: 0 0 8px rgba(232, 217, 176, 0.9);
+    pointer-events: none; z-index: 10;
+  }
+  #interactPrompt {
+    position: fixed; top: 56%; left: 50%; transform: translateX(-50%);
+    color: #fff; font-size: 13px; letter-spacing: 1px;
+    background: rgba(0,0,0,0.55); padding: 5px 12px; border-radius: 4px;
+    border: 1px solid rgba(214,168,84,0.5);
+    pointer-events: none; z-index: 10; display: none;
+  }
+
+  /* ---------- Message / toast ---------- */
+  #toast {
+    position: fixed; bottom: 70px; left: 0; right: 0;
+    text-align: center; z-index: 10; pointer-events: none;
+  }
+  #toast .box {
+    display: inline-block;
+    background: rgba(20,16,8,0.85);
+    border: 1px solid rgba(214,168,84,0.5);
+    color: #e8d9b0; padding: 8px 20px; border-radius: 4px;
+    font-size: 13px; letter-spacing: 1px;
+    opacity: 0; transition: opacity 0.5s ease;
+  }
+
+  /* ---------- Achievement toast ---------- */
+  #achToast {
+    position: fixed; top: 90px; left: 50%; transform: translateX(-50%);
+    z-index: 12; pointer-events: none;
+    opacity: 0; transition: opacity 0.5s ease, transform 0.5s ease;
+  }
+  #achToast.show { opacity: 1; }
+  #achToast .box {
+    display: flex; align-items: center; gap: 10px;
+    background: linear-gradient(135deg, rgba(40,30,12,0.95), rgba(20,15,6,0.95));
+    border: 1px solid #d6a854; border-radius: 6px;
+    padding: 10px 18px; color: #fff;
+    box-shadow: 0 0 24px rgba(214,168,84,0.35);
+  }
+  #achToast .icon { font-size: 22px; }
+  #achToast .txt .label { font-size: 9px; letter-spacing: 2px; color: #d6a854; text-transform: uppercase; }
+  #achToast .txt .name { font-size: 14px; font-weight: bold; }
+
+  /* ---------- Dialogue ---------- */
+  #dialogue {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    display: none; justify-content: center;
+    padding: 0 0 40px 0; z-index: 25;
+  }
+  #dialogue .box {
+    width: min(680px, 90vw);
+    background: rgba(15, 12, 6, 0.93);
+    border: 1px solid #d6a854; border-radius: 8px;
+    padding: 18px 24px; color: #f0e4c4;
+    box-shadow: 0 0 40px rgba(0,0,0,0.6);
+  }
+  #dialogue .speaker {
+    font-size: 12px; letter-spacing: 2px; text-transform: uppercase;
+    color: #d6a854; margin-bottom: 6px; font-weight: bold;
+  }
+  #dialogue .line { font-size: 15px; line-height: 1.6; margin-bottom: 14px; min-height: 48px; }
+  #dialogue .options { display: flex; flex-direction: column; gap: 6px; }
+  #dialogue .opt {
+    background: rgba(214,168,84,0.12);
+    border: 1px solid rgba(214,168,84,0.4);
+    color: #f0e4c4; padding: 8px 12px; border-radius: 4px;
+    font-size: 13px; cursor: pointer; pointer-events: all;
+    transition: background 0.15s;
+  }
+  #dialogue .opt:hover, #dialogue .opt.kbd-active { background: rgba(214,168,84,0.3); }
+  #dialogue .opt .key {
+    display: inline-block; width: 18px; color: #d6a854; font-weight: bold;
+  }
+
+  /* ---------- Start / End screens ---------- */
+  #startScreen, #deathScreen {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: linear-gradient(180deg, #1a1408 0%, #0a0805 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 40; color: #f0e4c4; text-align: center; cursor: pointer;
+  }
+  #startScreen h1 {
+    font-size: 44px; letter-spacing: 8px; font-weight: 300; margin: 0;
+    text-shadow: 0 0 30px rgba(214,168,84,0.4);
+  }
+  #startScreen .sub {
+    color: #d6a854; letter-spacing: 3px; font-size: 13px; margin-top: 8px;
+    text-transform: uppercase;
+  }
+  #startScreen p {
+    color: #b3a584; max-width: 480px; line-height: 1.8; font-size: 13px; margin-top: 20px;
+  }
+  #startScreen .controls {
+    margin-top: 30px; font-size: 12px; color: #8d8068; letter-spacing: 1px;
+    display: grid; grid-template-columns: auto auto; gap: 6px 18px; text-align: left;
+  }
+  #startScreen .controls b { color: #d6a854; }
+  #startScreen .prompt {
+    margin-top: 36px; font-size: 11px; letter-spacing: 4px; color: #d6a854;
+    animation: pulse 2s infinite ease-in-out;
+  }
+  @keyframes pulse { 0%,100%{opacity:.3;} 50%{opacity:.9;} }
+
+  #deathScreen { display: none; }
+  #deathScreen h1 { color: #c0503c; }
+
+  #fade {
+    position: fixed; top:0; left:0; width:100%; height:100%;
+    background: #000; pointer-events: none; z-index: 35; opacity: 0;
+    transition: opacity 0.7s ease;
+  }
+
+  #pauseHint {
+    position: fixed; bottom: 16px; left: 16px; z-index: 10;
+    color: rgba(232,217,176,0.55); font-size: 10px; letter-spacing: 1px;
+  }
+
+  /* ---------- Mobile touch controls ---------- */
+  #touchControls {
+    position: fixed; inset: 0; z-index: 9;
+    pointer-events: none; display: none;
+  }
+  #touchControls.active { display: block; }
+
+  #joystickZone {
+    position: absolute; left: 0; bottom: 0;
+    width: 45%; height: 50%;
+    pointer-events: all;
+    touch-action: none;
+  }
+  #lookZone {
+    position: absolute; right: 0; bottom: 0;
+    width: 55%; height: 70%;
+    pointer-events: all;
+    touch-action: none;
+  }
+
+  #joystickBase {
+    position: absolute;
+    width: 110px; height: 110px;
+    border-radius: 50%;
+    background: rgba(20, 16, 8, 0.45);
+    border: 2px solid rgba(214, 168, 84, 0.55);
+    display: none;
+    pointer-events: none;
+  }
+  #joystickStick {
+    position: absolute;
+    width: 50px; height: 50px;
+    margin: -25px 0 0 -25px;
+    border-radius: 50%;
+    background: rgba(214, 168, 84, 0.75);
+    border: 2px solid rgba(244, 230, 190, 0.9);
+    pointer-events: none;
+  }
+
+  #touchButtons {
+    position: fixed; right: 18px; bottom: 18px; z-index: 9;
+    display: none;
+    flex-direction: column;
+    gap: 14px;
+    pointer-events: all;
+  }
+  #touchButtons.active { display: flex; }
+  .touch-btn {
+    width: 66px; height: 66px;
+    border-radius: 50%;
+    background: rgba(20, 16, 8, 0.55);
+    border: 2px solid rgba(214, 168, 84, 0.6);
+    color: #f0e4c4;
+    font-size: 12px; letter-spacing: 1px;
+    display: flex; align-items: center; justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  .touch-btn:active, .touch-btn.pressed {
+    background: rgba(214, 168, 84, 0.45);
+  }
+  #btnJump { font-size: 11px; }
+  #btnInteract {
+    position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%);
+    z-index: 9; display: none;
+  }
+  #btnInteract.active { display: flex; }
+
+  #mobileMapBtn, #mobileMenuBtn {
+    position: fixed; top: 16px; z-index: 31;
+    width: 42px; height: 42px; border-radius: 8px;
+    background: rgba(20,16,8,0.65); border: 1px solid rgba(214,168,84,0.5);
+    color: #e8d9b0; font-size: 16px;
+    display: none; align-items: center; justify-content: center;
+    pointer-events: all; -webkit-tap-highlight-color: transparent;
+  }
+  #mobileMapBtn.active, #mobileMenuBtn.active { display: flex; }
+  #mobileMapBtn { right: 192px; }
+  #mobileMenuBtn { right: 142px; }
+
+  @media (hover: hover) and (pointer: fine) {
+    #touchControls, #touchButtons, #btnInteract, #mobileMapBtn, #mobileMenuBtn {
+      display: none !important;
+    }
+  }
+  @media (hover: none), (pointer: coarse) {
+    #pauseHint { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="startScreen">
+  <h1>NİĞDE KALESİ</h1>
+  <div class="sub">Şehir Efsaneleri</div>
+  <p>Bin yıllık kalenin eteklerinde kurulmuş mahallede dolaş. Esnafla konuş, görevlerini tamamla, gizli hatıraları bul ve kalenin sırlarını ortaya çıkar.</p>
+  <div class="controls">
+    <div><b>WASD</b></div><div>hareket</div>
+    <div><b>Fare</b></div><div>bak</div>
+    <div><b>Boşluk</b></div><div>zıpla</div>
+    <div><b>E</b></div><div>konuş / etkileşim</div>
+    <div><b>M</b></div><div>büyük harita</div>
+    <div><b>R</b></div><div>yeniden başla</div>
+    <div><b>Tab</b></div><div>başarımlar</div>
+  </div>
+  <div class="prompt">TIKLA VE BAŞLA</div>
+</div>
+
+<div id="deathScreen">
+  <h1>YOLCULUK BİTTİ</h1>
+  <p>Kaleden düştün. Niğde'nin rüzgarı seni başka bir yere taşıdı.</p>
+  <div class="prompt">TEKRAR DENE</div>
+</div>
+
+<div id="hud" style="display:none;">
+  <div id="questPanel" class="panel">
+    <div class="qtitle">Görev</div>
+    <div class="qname" id="questName">—</div>
+    <div class="qdesc" id="questDesc">Bir köylüyle konuşarak başla.</div>
+  </div>
+  <div id="statsPanel" class="panel">
+    <div>Hatıra: <span class="val" id="memCount">0</span>/<span id="memTotal">0</span></div>
+    <div>Başarım: <span class="val" id="achCount">0</span>/<span id="achTotal">0</span></div>
+  </div>
+</div>
+
+<div id="minimapWrap" style="display:none;">
+  <canvas id="minimap" width="168" height="168"></canvas>
+  <div id="minimapLabel">NİĞDE</div>
+</div>
+
+<div id="bigMapWrap">
+  <h2>Niğde Kalesi Çevresi</h2>
+  <canvas id="bigMap" width="560" height="560"></canvas>
+  <div id="bigMapHint">M — kapat</div>
+</div>
+
+<div id="crosshair" style="display:none;"></div>
+<div id="interactPrompt">E — konuş</div>
+
+<div id="toast"><div class="box" id="toastBox"></div></div>
+<div id="achToast"><div class="box"><div class="icon">🏆</div><div class="txt"><div class="label">Başarım kazanıldı</div><div class="name" id="achName"></div></div></div></div>
+
+<div id="dialogue">
+  <div class="box">
+    <div class="speaker" id="dlgSpeaker">—</div>
+    <div class="line" id="dlgLine">—</div>
+    <div class="options" id="dlgOptions"></div>
+  </div>
+</div>
+
+<div id="pauseHint" style="display:none;">M: harita &nbsp;·&nbsp; Tab: başarımlar &nbsp;·&nbsp; R: yeniden başla</div>
+
+<div id="touchControls">
+  <div id="joystickZone">
+    <div id="joystickBase">
+      <div id="joystickStick"></div>
+    </div>
+  </div>
+  <div id="lookZone"></div>
+</div>
+
+<div id="touchButtons">
+  <div class="touch-btn" id="btnJump">ZIPLA</div>
+</div>
+
+<div class="touch-btn" id="btnInteract">E</div>
+
+<div id="mobileMapBtn">🗺</div>
+<div id="mobileMenuBtn">⟳</div>
+
+<div id="fade"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+
+// ===== world.js =====
+// ============================================================
+// world.js — Niğde Kalesi çevresi: harita verisi ve inşa fonksiyonları
+// Tüm yapılar birden fazla geometriden oluşur (tek ilkel şekil yasak).
+// Koordinat sistemi: X doğu(+)/batı(-), Z güney(+)/kuzey(-), birim = metre yaklaşık.
+// ============================================================
+
+const WORLD = (function () {
+  "use strict";
+
+  const scene_ = null; // main.js içinde set edilecek referans değil, fonksiyonlar scene parametre alır.
+
+  // ---------- Renk paleti ----------
+  const PALETTE = {
+    stoneLight: 0xc9b691,
+    stoneMid: 0xa89468,
+    stoneDark: 0x7d6c4a,
+    roofRed: 0x8a3d2e,
+    roofBrown: 0x5c4430,
+    woodDark: 0x3e2c1c,
+    woodLight: 0x6b4d30,
+    plaster: 0xddc9a3,
+    plasterBlue: 0x7e94a0,
+    groundDirt: 0x8a7350,
+    groundCobble: 0x9a8a6c,
+    groundGrass: 0x5d6b3f,
+    kaleStone: 0xb8a273,
+    kaleStoneDark: 0x8f7c54,
+    metalDark: 0x2b2b2b,
+    awningRed: 0x7a2d24,
+    awningGreen: 0x355c3f,
+    water: 0x3a5f6b,
+  };
+
+  // ---------- Malzemeler (paylaşılan, tekrar oluşturmadan) ----------
+  function buildMaterials() {
+    return {
+      stoneLight: new THREE.MeshStandardMaterial({ color: PALETTE.stoneLight, roughness: 0.9, metalness: 0.02 }),
+      stoneMid: new THREE.MeshStandardMaterial({ color: PALETTE.stoneMid, roughness: 0.9, metalness: 0.02 }),
+      stoneDark: new THREE.MeshStandardMaterial({ color: PALETTE.stoneDark, roughness: 0.95, metalness: 0.02 }),
+      roofRed: new THREE.MeshStandardMaterial({ color: PALETTE.roofRed, roughness: 0.8 }),
+      roofBrown: new THREE.MeshStandardMaterial({ color: PALETTE.roofBrown, roughness: 0.85 }),
+      woodDark: new THREE.MeshStandardMaterial({ color: PALETTE.woodDark, roughness: 0.85 }),
+      woodLight: new THREE.MeshStandardMaterial({ color: PALETTE.woodLight, roughness: 0.8 }),
+      plaster: new THREE.MeshStandardMaterial({ color: PALETTE.plaster, roughness: 0.92 }),
+      plasterBlue: new THREE.MeshStandardMaterial({ color: PALETTE.plasterBlue, roughness: 0.88 }),
+      groundDirt: new THREE.MeshStandardMaterial({ color: PALETTE.groundDirt, roughness: 1.0 }),
+      groundCobble: new THREE.MeshStandardMaterial({ color: PALETTE.groundCobble, roughness: 0.95 }),
+      groundGrass: new THREE.MeshStandardMaterial({ color: PALETTE.groundGrass, roughness: 1.0 }),
+      kaleStone: new THREE.MeshStandardMaterial({ color: PALETTE.kaleStone, roughness: 0.92 }),
+      kaleStoneDark: new THREE.MeshStandardMaterial({ color: PALETTE.kaleStoneDark, roughness: 0.95 }),
+      glass: new THREE.MeshStandardMaterial({ color: 0x9fc6cc, roughness: 0.15, metalness: 0.3, transparent: true, opacity: 0.65 }),
+      metalDark: new THREE.MeshStandardMaterial({ color: PALETTE.metalDark, roughness: 0.6, metalness: 0.7 }),
+      awningRed: new THREE.MeshStandardMaterial({ color: PALETTE.awningRed, roughness: 0.75, side: THREE.DoubleSide }),
+      awningGreen: new THREE.MeshStandardMaterial({ color: PALETTE.awningGreen, roughness: 0.75, side: THREE.DoubleSide }),
+      flagRed: new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.6, side: THREE.DoubleSide }),
+      water: new THREE.MeshStandardMaterial({ color: PALETTE.water, roughness: 0.3, metalness: 0.1, transparent: true, opacity: 0.85 }),
+    };
+  }
+
+  // ---------- Yardımcı: kutu ekle ----------
+  function box(group, mat, w, h, d, x, y, z, ry) {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    if (ry) m.rotation.y = ry;
+    m.castShadow = true; m.receiveShadow = true;
+    group.add(m);
+    return m;
+  }
+  function cyl(group, mat, rTop, rBot, h, x, y, z, segs) {
+    const geo = new THREE.CylinderGeometry(rTop, rBot, h, segs || 8);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.castShadow = true; m.receiveShadow = true;
+    group.add(m);
+    return m;
+  }
+  function prism(group, mat, w, h, d, x, y, z, ry) {
+    // Üçgen kesitli çatı prizması (ev çatıları için)
+    const geo = new THREE.BufferGeometry();
+    const hw = w/2, hd = d/2;
+    const verts = new Float32Array([
+      -hw,0,-hd,  hw,0,-hd,  0,h,-hd,
+      -hw,0, hd,  hw,0, hd,  0,h, hd,
+      -hw,0,-hd, -hw,0, hd,  0,h, hd,  0,h,-hd,
+       hw,0,-hd,  hw,0, hd,  0,h, hd,  0,h,-hd,
+      -hw,0,-hd,  hw,0,-hd,  hw,0, hd, -hw,0, hd,
+    ]);
+    const idx = [
+      0,1,2,
+      3,5,4,
+      6,7,8, 6,8,9,
+      10,13,12, 10,12,11,
+      14,15,16, 14,16,17
+    ];
+    geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    if (ry) m.rotation.y = ry;
+    m.castShadow = true; m.receiveShadow = true;
+    group.add(m);
+    return m;
+  }
+
+  // ---------- Bina inşa: çok parçalı taş ev ----------
+  function buildStoneHouse(mats, opts) {
+    const g = new THREE.Group();
+    const w = opts.w || 6, d = opts.d || 5, h = opts.h || 3.4;
+    const mainMat = opts.dark ? mats.stoneDark : mats.stoneLight;
+
+    // Gövde
+    box(g, mainMat, w, h, d, 0, h/2, 0);
+    // Köşe taşları (detay)
+    const cornerMat = mats.stoneMid;
+    [[-w/2+0.15,-d/2+0.15],[w/2-0.15,-d/2+0.15],[-w/2+0.15,d/2-0.15],[w/2-0.15,d/2-0.15]].forEach(([cx,cz])=>{
+      box(g, cornerMat, 0.35, h, 0.35, cx, h/2, cz);
+    });
+    // Çatı (prizma)
+    const roofMat = opts.roofColor === 'brown' ? mats.roofBrown : mats.roofRed;
+    prism(g, roofMat, w + 0.6, h * 0.55, d + 0.6, 0, h, 0);
+    // Pencereler (ahşap çerçeveli, cam)
+    const winY = h * 0.55;
+    const winMat = mats.glass;
+    const frameMat = mats.woodDark;
+    function addWindow(x, z, ry) {
+      box(g, frameMat, 1.1, 1.1, 0.12, x, winY, z, ry);
+      box(g, winMat, 0.85, 0.85, 0.06, x, winY, z + (ry ? 0 : 0.04), ry);
+    }
+    addWindow(-w/2 - 0.06, 0, Math.PI/2);
+    addWindow(w/2 + 0.06, 0, Math.PI/2);
+    addWindow(0, -d/2 - 0.06, 0);
+    // Kapı (ön yüzde, +d/2 tarafı sokak varsayılan)
+    box(g, frameMat, 1.3, 2.1, 0.15, 0, 1.05, d/2 + 0.05);
+    box(g, mats.woodLight, 1.0, 1.9, 0.08, 0, 0.95, d/2 + 0.1);
+    // Çıkma (üst kat balkon çıkıntısı) - bazı evlerde
+    if (opts.balcony) {
+      box(g, mainMat, w * 0.6, 0.5, 0.8, 0, h - 0.3, d/2 + 0.4);
+    }
+
+    g.userData.footprint = { w: w + 1.0, d: d + 1.0 }; // çarpışma için kabaca
+    return g;
+  }
+
+  // ---------- Dükkan (çarşı binası, tente ile) ----------
+  function buildShop(mats, opts) {
+    const g = new THREE.Group();
+    const w = opts.w || 4.5, d = opts.d || 4, h = opts.h || 2.8;
+    box(g, mats.plaster, w, h, d, 0, h/2, 0);
+    prism(g, mats.roofBrown, w + 0.4, h * 0.4, d + 0.4, 0, h, 0);
+    // Vitrin (büyük cam ön cephe)
+    box(g, mats.woodDark, w * 0.85, 1.6, 0.1, 0, 1.2, d/2 + 0.02);
+    box(g, mats.glass, w * 0.75, 1.3, 0.06, 0, 1.25, d/2 + 0.08);
+    // Tente (eğik düzlem gibi kutu)
+    const awningMat = opts.awning === 'green' ? mats.awningGreen : mats.awningRed;
+    const awning = box(g, awningMat, w * 0.9, 0.08, 1.3, 0, h * 0.78, d/2 + 0.75);
+    awning.rotation.x = -0.32;
+    // Tente direkleri
+    box(g, mats.metalDark, 0.08, 1.4, 0.08, -w*0.4, 0.7, d/2 + 1.3);
+    box(g, mats.metalDark, 0.08, 1.4, 0.08, w*0.4, 0.7, d/2 + 1.3);
+    // Tabela
+    box(g, mats.woodDark, w * 0.7, 0.45, 0.08, 0, h + 0.1, d/2 + 0.06);
+
+    g.userData.footprint = { w: w + 1.2, d: d + 2.2 };
+    return g;
+  }
+
+  // ---------- Niğde Kalesi (ana yapı) ----------
+  function buildKale(mats) {
+    const g = new THREE.Group();
+    const baseR = 16;
+
+    // Kaya kütlesi (kalenin oturduğu tepe) - çok parçalı düzensiz kayalar
+    const rockMat = mats.kaleStoneDark;
+    for (let i = 0; i < 14; i++) {
+      const ang = (i / 14) * Math.PI * 2;
+      const rr = baseR * (0.7 + Math.random() * 0.5);
+      const rh = 3 + Math.random() * 4;
+      const rock = cyl(g, rockMat, rr*0.18, rr*0.22, rh, Math.cos(ang)*rr*0.5, rh/2 - 1, Math.sin(ang)*rr*0.5, 5);
+      rock.rotation.y = Math.random()*Math.PI;
+    }
+    // Tepe platformu (kalenin üstü düz alan)
+    cyl(g, mats.kaleStone, baseR*0.62, baseR*0.7, 2, 0, 5, 0, 16);
+
+    const topY = 6;
+
+    // Ana sur duvarı (çok kenarlı halka - segment segment kutu döşeyerek)
+    const wallSegs = 16;
+    const wallR = baseR * 0.58;
+    const wallH = 6.5;
+    for (let i = 0; i < wallSegs; i++) {
+      const ang = (i / wallSegs) * Math.PI * 2;
+      const x = Math.cos(ang) * wallR;
+      const z = Math.sin(ang) * wallR;
+      const seg = box(g, mats.kaleStone, 4.6, wallH, 1.4, x, topY + wallH/2, z, -ang + Math.PI/2);
+      seg.userData.isWall = true;
+    }
+    // Siper hattı (dişli üst kısım - merlon'lar)
+    const merlonCount = 32;
+    for (let i = 0; i < merlonCount; i++) {
+      const ang = (i / merlonCount) * Math.PI * 2;
+      const x = Math.cos(ang) * (wallR + 0.1);
+      const z = Math.sin(ang) * (wallR + 0.1);
+      if (i % 2 === 0) {
+        box(g, mats.kaleStoneDark, 1.1, 1.3, 1.1, x, topY + wallH + 0.65, z, -ang);
+      }
+    }
+
+    // Ana kule (merkezde, kare kesitli, çok katlı)
+    const towerW = 7;
+    const towerH = 14;
+    box(g, mats.kaleStone, towerW, towerH, towerW, 0, topY + towerH/2, 0);
+    // Kule köşe takviyeleri
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>{
+      box(g, mats.kaleStoneDark, 0.9, towerH, 0.9, sx*towerW/2, topY + towerH/2, sz*towerW/2);
+    });
+    // Kule pencereleri (dar mazgal pencereler)
+    for (let lvl = 0; lvl < 3; lvl++) {
+      const py = topY + 3 + lvl * 4;
+      [0,1,2,3].forEach(side=>{
+        const ang = side * Math.PI/2;
+        const x = Math.sin(ang) * (towerW/2 + 0.05);
+        const z = Math.cos(ang) * (towerW/2 + 0.05);
+        box(g, mats.metalDark, 0.35, 1.2, 0.15, x, py, z, ang);
+      });
+    }
+    // Kule sipeleri (üst)
+    const towerMerlons = 12;
+    for (let i = 0; i < towerMerlons; i++) {
+      const side = Math.floor(i / 3);
+      const t = (i % 3) / 2 - 0.5;
+      const ang = side * Math.PI/2;
+      const along = t * towerW * 0.9;
+      const x = Math.sin(ang) * towerW/2 + Math.cos(ang) * along;
+      const z = Math.cos(ang) * towerW/2 - Math.sin(ang) * along;
+      box(g, mats.kaleStoneDark, 0.7, 0.9, 0.7, x, topY + towerH + 0.45, z);
+    }
+    // Bayrak direği + bayrak
+    cyl(g, mats.metalDark, 0.06, 0.06, 4, 0, topY + towerH + 2, 0, 6);
+    const flag = box(g, mats.flagRed, 1.4, 0.9, 0.04, 0.75, topY + towerH + 3.4, 0);
+    flag.userData.isFlag = true;
+
+    // Giriş kapısı (kemerli kapı - meydandan/güneyden gelen yola bakan taraf)
+    const gateAng = Math.PI / 2; // +Z tarafı, meydana/oyuncunun geldiği yöne bakar
+    const gx = Math.cos(gateAng) * wallR;
+    const gz = Math.sin(gateAng) * wallR;
+    box(g, mats.kaleStoneDark, 3.2, 5.5, 2.2, gx, topY + 2.75, gz, -gateAng + Math.PI/2);
+    box(g, mats.woodDark, 1.8, 3.2, 0.3, gx*0.97, topY + 1.6, gz*0.97, -gateAng+Math.PI/2);
+
+    // Merdiven/yol (tepeye çıkan rampa - basamaklı kutu dizisi)
+    const stepCount = 22;
+    for (let i = 0; i < stepCount; i++) {
+      const t = i / stepCount;
+      const ang2 = gateAng + 0.0;
+      const dist = baseR * 0.95 - t * (baseR*0.95 - wallR - 1);
+      const sy = topY * t - 1.5 + t*1.5;
+      const sx = Math.cos(ang2) * dist;
+      const sz = Math.sin(ang2) * dist;
+      box(g, mats.stoneMid, 3.4, 0.35, 1.0, sx, sy, sz, -ang2 + Math.PI/2);
+    }
+
+    g.position.set(0, 0, -42);
+    g.userData.isKale = true;
+    g.userData.footprint = { w: baseR*2.1, d: baseR*2.1 };
+    g.userData.entranceWorld = new THREE.Vector3(
+      g.position.x + Math.cos(gateAng) * (baseR*0.95),
+      0,
+      g.position.z + Math.sin(gateAng) * (baseR*0.95)
+    );
+    return g;
+  }
+
+  // ---------- Çeşme (meydan merkezi) ----------
+  function buildFountain(mats) {
+    const g = new THREE.Group();
+    cyl(g, mats.stoneMid, 2.6, 2.8, 0.6, 0, 0.3, 0, 16);
+    cyl(g, mats.stoneLight, 2.3, 2.5, 0.5, 0, 0.85, 0, 16);
+    cyl(g, mats.water, 2.0, 2.0, 0.15, 0, 1.05, 0, 16);
+    cyl(g, mats.stoneMid, 0.4, 0.5, 1.6, 0, 1.7, 0, 10);
+    cyl(g, mats.stoneLight, 0.6, 0.6, 0.25, 0, 2.55, 0, 10);
+    g.userData.footprint = { w: 6.5, d: 6.5 };
+    return g;
+  }
+
+  // ---------- Ağaç (basit ama çok parçalı) ----------
+  function buildTree(mats) {
+    const g = new THREE.Group();
+    cyl(g, mats.woodDark, 0.18, 0.28, 2.4, 0, 1.2, 0, 7);
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x4a6b34, roughness: 1.0, flatShading: true });
+    const s1 = new THREE.Mesh(new THREE.IcosahedronGeometry(1.3, 0), leafMat);
+    s1.position.set(0, 3.1, 0); s1.castShadow = true; g.add(s1);
+    const s2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 0), leafMat);
+    s2.position.set(0.6, 3.6, 0.3); s2.castShadow = true; g.add(s2);
+    const s3 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 0), leafMat);
+    s3.position.set(-0.55, 3.5, -0.4); s3.castShadow = true; g.add(s3);
+    g.userData.footprint = { w: 1.6, d: 1.6 };
+    return g;
+  }
+
+  // ---------- Sokak lambası ----------
+  function buildLamp(mats) {
+    const g = new THREE.Group();
+    cyl(g, mats.metalDark, 0.07, 0.1, 3.2, 0, 1.6, 0, 6);
+    box(g, mats.metalDark, 0.3, 0.3, 0.3, 0, 3.25, 0);
+    const lampMat = new THREE.MeshStandardMaterial({ color: 0xffe9b0, emissive: 0xffcf6e, emissiveIntensity: 0.8 });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), lampMat);
+    bulb.position.set(0, 3.0, 0);
+    g.add(bulb);
+    const light = new THREE.PointLight(0xffcf6e, 0.9, 12, 2);
+    light.position.set(0, 3.0, 0);
+    g.add(light);
+    g.userData.footprint = { w: 0.6, d: 0.6 };
+    return g;
+  }
+
+  // ---------- Sandık (gizli eşya görseli) ----------
+  function buildChest(mats) {
+    const g = new THREE.Group();
+    box(g, mats.woodDark, 0.7, 0.4, 0.45, 0, 0.2, 0);
+    const lid = box(g, mats.woodLight, 0.72, 0.18, 0.47, 0, 0.46, -0.02);
+    lid.rotation.x = -0.35;
+    box(g, mats.metalDark, 0.74, 0.04, 0.04, 0, 0.42, 0.22);
+    g.userData.footprint = { w: 0.9, d: 0.7 };
+    return g;
+  }
+
+  // ---------- Yol döşemesi: kaldırım taşları görünümü için zemin dokusu ----------
+  function buildGroundPlane(mats) {
+    const geo = new THREE.PlaneGeometry(260, 260, 1, 1);
+    const mesh = new THREE.Mesh(geo, mats.groundDirt);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  // ---------- Yol şeritleri (taş döşeli yollar - GTA tarzı görünür yollar) ----------
+  // roads: dizi olarak [{x1,z1,x2,z2,width}]
+  function buildRoad(mats, x1, z1, x2, z2, width) {
+    const dx = x2 - x1, dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    const ang = Math.atan2(dz, dx);
+    const geo = new THREE.PlaneGeometry(len, width);
+    const mesh = new THREE.Mesh(geo, mats.groundCobble);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.rotation.z = -ang;
+    mesh.position.set((x1+x2)/2, 0.02, (z1+z2)/2);
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  // ---------- Meydan döşemesi (yuvarlak) ----------
+  function buildPlaza(mats, x, z, r) {
+    const geo = new THREE.CircleGeometry(r, 24);
+    const mesh = new THREE.Mesh(geo, mats.groundCobble);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.015, z);
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  // ============================================================
+  // HARİTA TANIMI — yollar, binalar, önemli noktalar
+  // Bu veri minimap/bigmap çizimi ve NPC/görev konumlandırma için de kullanılır.
+  // ============================================================
+
+  const ROADS = [
+    // Ana meydan -> kale girişine doğru (kuzey-güney eksen, kale -Z'de)
+    { x1: 0, z1: 0, x2: 0, z2: -30, width: 7 },
+    // Meydan -> çarşı sokağı (doğu)
+    { x1: 0, z1: 0, x2: 34, z2: 0, width: 6 },
+    // Meydan -> batı mahalle sokağı
+    { x1: 0, z1: 0, x2: -34, z2: 2, width: 6 },
+    // Meydan -> güney sokak (giriş/varış noktası)
+    { x1: 0, z1: 0, x2: 0, z2: 30, width: 6 },
+    // Çarşı sokağı çapraz bağlantı
+    { x1: 34, z1: 0, x2: 34, z2: -22, width: 5 },
+    { x1: 34, z1: 0, x2: 34, z2: 20, width: 5 },
+    // Batı mahalle çapraz bağlantı
+    { x1: -34, z1: 2, x2: -34, z2: -20, width: 5 },
+    { x1: -34, z1: 2, x2: -34, z2: 22, width: 5 },
+    // Kale eteği çevre yolu
+    { x1: -16, z1: -26, x2: 16, z2: -26, width: 5 },
+  ];
+
+  const PLAZA = { x: 0, z: 0, r: 11 };
+
+  // Binalar: tip, konum, rotasyon, opsiyonlar
+  const BUILDINGS = [
+    // --- Meydan çevresi dükkanlar ---
+    { type: 'shop', x: -9, z: -9, ry: Math.PI*0.25, opts: { awning: 'red', w: 5, d: 4.2 }, name: 'Bakkal Dükkanı' },
+    { type: 'shop', x: 9, z: -9, ry: -Math.PI*0.25, opts: { awning: 'green', w: 4.6, d: 4 }, name: 'Niğde Pekmezcisi' },
+    { type: 'house', x: -9, z: 9, ry: Math.PI*0.75, opts: { balcony: true } },
+    { type: 'house', x: 9, z: 9, ry: -Math.PI*0.75, opts: { dark: true } },
+
+    // --- Çarşı sokağı (doğu, X=34 civarı) ---
+    { type: 'shop', x: 26, z: -4, ry: Math.PI/2, opts: { awning: 'red', w: 4, d: 3.6 }, name: 'Niğde Şekercisi' },
+    { type: 'shop', x: 26, z: 6, ry: Math.PI/2, opts: { awning: 'green', w: 4.2, d: 3.8 }, name: 'Halı Dokumacısı' },
+    { type: 'shop', x: 42, z: -4, ry: -Math.PI/2, opts: { awning: 'red', w: 4, d: 3.6 }, name: 'Demirci Ocağı' },
+    { type: 'shop', x: 42, z: 6, ry: -Math.PI/2, opts: { awning: 'green', w: 4, d: 3.8 }, name: 'Kuyumcu Dükkanı' },
+    { type: 'house', x: 26, z: -16, ry: Math.PI/2 },
+    { type: 'house', x: 42, z: -16, ry: -Math.PI/2, opts: { dark: true } },
+    { type: 'house', x: 26, z: 14, ry: Math.PI/2, opts: { balcony: true } },
+    { type: 'house', x: 42, z: 14, ry: -Math.PI/2 },
+
+    // --- Batı mahalle (X=-34 civarı) ---
+    { type: 'house', x: -26, z: -4, ry: -Math.PI/2, opts: { balcony: true } },
+    { type: 'house', x: -26, z: 6, ry: -Math.PI/2, opts: { dark: true } },
+    { type: 'shop', x: -42, z: -4, ry: Math.PI/2, opts: { awning: 'green', w: 4.2, d: 3.8 }, name: 'Niğde Dokumacısı' },
+    { type: 'house', x: -42, z: 6, ry: Math.PI/2 },
+    { type: 'house', x: -26, z: -16, ry: -Math.PI/2 },
+    { type: 'house', x: -42, z: -16, ry: Math.PI/2, opts: { dark: true } },
+    { type: 'house', x: -26, z: 14, ry: -Math.PI/2, opts: { balcony: true } },
+    { type: 'house', x: -42, z: 14, ry: Math.PI/2 },
+
+    // --- Kale eteği çevresi ---
+    { type: 'house', x: -12, z: -22, ry: 0.3 },
+    { type: 'house', x: 12, z: -22, ry: -0.3, opts: { dark: true } },
+    { type: 'shop', x: 0, z: -22, ry: 0, opts: { awning: 'red', w: 4.4, d: 3.6 }, name: 'Kale Çayhanesi' },
+
+    // --- Güney giriş yolu kenarı (varış hissi için) ---
+    { type: 'house', x: -7, z: 24, ry: Math.PI },
+    { type: 'house', x: 7, z: 24, ry: Math.PI, opts: { balcony: true } },
+  ];
+
+  const TREES = [
+    {x:-4,z:5},{x:4,z:5},{x:-4,z:-5},{x:4,z:-5},
+    {x:30,z:-12},{x:38,z:11},{x:-30,z:-12},{x:-38,z:11},
+    {x:-6,z:-19},{x:6,z:-19},{x:-2,z:17},{x:3,z:21},
+    {x:18,z:2},{x:-18,z:2},{x:18,z:-3},{x:-18,z:-3},
+  ];
+
+  const LAMPS = [
+    {x:-6,z:-2},{x:6,z:-2},{x:-6,z:2},{x:6,z:2},
+    {x:16,z:0},{x:-16,z:0},{x:0,z:16},{x:0,z:-16},
+    {x:30,z:0},{x:42,z:0},{x:-30,z:0},{x:-42,z:0},
+  ];
+
+  // Gizli hatıra (collectible) konumları — anlamlı yerler
+  const MEMORIES = [
+    { id:'mem1', x:-9, z:-9.5, label:'Eski bir bakkal fişi' },
+    { id:'mem2', x:9, z:9.5, label:'Pekmez küpü parçası' },
+    { id:'mem3', x:26, z:-16.5, label:'Demirci çekici' },
+    { id:'mem4', x:-42, z:6.5, label:'Dokuma tezgahı mekiği' },
+    { id:'mem5', x:0, z:-21, label:'Kale çayhanesinden bir fincan' },
+    { id:'mem6', x:0, z:0, label:'Çeşme kenarında unutulmuş yüzük' },
+    { id:'mem7', x:-1.2, z:-29.5, label:'Kale girişinde eski bir nal' },
+    { id:'mem8', x:7, z:23.5, label:'Yol kenarında saklı bir madalyon' },
+  ];
+
+  return {
+    PALETTE, buildMaterials,
+    box, cyl, prism,
+    buildStoneHouse, buildShop, buildKale, buildFountain, buildTree, buildLamp, buildChest,
+    buildGroundPlane, buildRoad, buildPlaza,
+    ROADS, PLAZA, BUILDINGS, TREES, LAMPS, MEMORIES,
+  };
+})();
+
+
+// ===== entities.js =====
+// ============================================================
+// entities.js — NPC insan modelleri ve oyuncu hareket/çarpışma sistemi
+// ============================================================
+
+const ENTITIES = (function () {
+  "use strict";
+
+  // ---------- Çok parçalı insan figürü (kutu/silindir birleşimi) ----------
+  // skin: ten rengi, outfit: kıyafet rengi, accent: detay rengi (kuşak/şapka)
+  function buildHuman(opts) {
+    opts = opts || {};
+    const skinColor = opts.skin || 0xd8a878;
+    const outfitColor = opts.outfit || 0x4a5d8a;
+    const accentColor = opts.accent || 0x8a3d2e;
+    const female = !!opts.female;
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.85 });
+    const outfitMat = new THREE.MeshStandardMaterial({ color: outfitColor, roughness: 0.8 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.75 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: opts.hair || 0x2b2018, roughness: 0.9 });
+
+    const g = new THREE.Group();
+    const bodyGroup = new THREE.Group(); // animasyon için ayrı (bobbing)
+    g.add(bodyGroup);
+
+    // Bacaklar
+    const legH = 0.75;
+    const legGeo = new THREE.CylinderGeometry(0.13, 0.11, legH, 6);
+    const legL = new THREE.Mesh(legGeo, outfitMat);
+    legL.position.set(-0.13, legH/2, 0);
+    const legR = new THREE.Mesh(legGeo, outfitMat);
+    legR.position.set(0.13, legH/2, 0);
+    bodyGroup.add(legL, legR);
+
+    // Gövde (kaftan/elbise hissi için hafif konik)
+    const torsoGeo = new THREE.CylinderGeometry(female ? 0.32 : 0.26, 0.22, 0.85, 8);
+    const torso = new THREE.Mesh(torsoGeo, outfitMat);
+    torso.position.set(0, legH + 0.42, 0);
+    bodyGroup.add(torso);
+
+    // Kuşak/kemer
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.12, 8), accentMat);
+    belt.position.set(0, legH + 0.18, 0);
+    bodyGroup.add(belt);
+
+    // Kollar
+    const armGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.62, 6);
+    const armL = new THREE.Mesh(armGeo, outfitMat);
+    armL.position.set(-0.36, legH + 0.55, 0);
+    armL.rotation.z = 0.18;
+    const armR = new THREE.Mesh(armGeo, outfitMat);
+    armR.position.set(0.36, legH + 0.55, 0);
+    armR.rotation.z = -0.18;
+    bodyGroup.add(armL, armR);
+
+    // Eller
+    const handGeo = new THREE.SphereGeometry(0.08, 6, 6);
+    const handL = new THREE.Mesh(handGeo, skinMat);
+    handL.position.set(-0.42, legH + 0.24, 0);
+    const handR = new THREE.Mesh(handGeo, skinMat);
+    handR.position.set(0.42, legH + 0.24, 0);
+    bodyGroup.add(handL, handR);
+
+    // Boyun + Kafa
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.12, 6), skinMat);
+    neck.position.set(0, legH + 0.88, 0);
+    bodyGroup.add(neck);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 10), skinMat);
+    head.position.set(0, legH + 1.08, 0);
+    bodyGroup.add(head);
+
+    // Saç / başlık
+    if (opts.headwear === 'fez') {
+      const fez = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.22, 10), accentMat);
+      fez.position.set(0, legH + 1.28, 0);
+      bodyGroup.add(fez);
+    } else if (opts.headwear === 'scarf') {
+      const scarf = new THREE.Mesh(new THREE.SphereGeometry(0.23, 10, 10, 0, Math.PI*2, 0, Math.PI*0.55), accentMat);
+      scarf.position.set(0, legH + 1.14, 0);
+      bodyGroup.add(scarf);
+    } else {
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 10, 0, Math.PI*2, 0, Math.PI*0.5), hairMat);
+      hair.position.set(0, legH + 1.16, 0);
+      bodyGroup.add(hair);
+    }
+
+    // Basit yüz detayı (gözler)
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1a1410 });
+    const eyeGeo = new THREE.SphereGeometry(0.025, 6, 6);
+    const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(-0.07, legH+1.1, 0.19);
+    const eyeR = new THREE.Mesh(eyeGeo, eyeMat); eyeR.position.set(0.07, legH+1.1, 0.19);
+    bodyGroup.add(eyeL, eyeR);
+
+    bodyGroup.children.forEach(m => { m.castShadow = true; });
+
+    g.userData.bodyGroup = bodyGroup;
+    g.userData.height = legH + 1.3;
+    g.userData.bobPhase = Math.random() * Math.PI * 2;
+    return g;
+  }
+
+  // NPC görsel varyasyonları (esnaf, köylü, çocuk, yaşlı vs.)
+  const NPC_LOOKS = {
+    bakkal:    { skin: 0xc99166, outfit: 0x4a5d3a, accent: 0x7a2d24, headwear: 'fez' },
+    pekmezci:  { skin: 0xd3a276, outfit: 0x6b4226, accent: 0x355c3f, headwear: 'fez', female:false },
+    demirci:   { skin: 0xa97448, outfit: 0x2b2b2b, accent: 0x7a2d24, headwear: null },
+    kuyumcu:   { skin: 0xd8a878, outfit: 0x355c3f, accent: 0xd6a854, headwear: 'fez' },
+    dokumaci:  { skin: 0xe0b896, outfit: 0x7e3a4a, accent: 0xd6a854, headwear: 'scarf', female: true },
+    cayci:     { skin: 0xc2895a, outfit: 0x3a4a6b, accent: 0x8a3d2e, headwear: 'fez' },
+    yasli:     { skin: 0xc9b08a, outfit: 0x5c4430, accent: 0x3e2c1c, headwear: 'fez', hair: 0xd8d2c4 },
+    cocuk:     { skin: 0xe0b896, outfit: 0x7a92a0, accent: 0xd6a854, headwear: null },
+    bekci:     { skin: 0xb88858, outfit: 0x2f3a2a, accent: 0x1a1410, headwear: null },
+  };
+
+  function buildNPC(lookKey) {
+    return buildHuman(NPC_LOOKS[lookKey] || NPC_LOOKS.bakkal);
+  }
+
+  // ---------- Etkileşim halkası (NPC üstünde "E" ipucu göstermek için görsel işaret) ----------
+  function buildPromptRing() {
+    const geo = new THREE.RingGeometry(0.28, 0.36, 16);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xd6a854, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+    const ring = new THREE.Mesh(geo, mat);
+    ring.rotation.x = -Math.PI/2;
+    return ring;
+  }
+
+  // ---------- Yıldız/işaret parçacığı (collectible hatıra için parıltı) ----------
+  function buildMemoryGlow() {
+    const geo = new THREE.OctahedronGeometry(0.22, 0);
+    const mat = new THREE.MeshStandardMaterial({ color: 0xd6a854, emissive: 0xd6a854, emissiveIntensity: 1.1, roughness: 0.3 });
+    const mesh = new THREE.Mesh(geo, mat);
+    return mesh;
+  }
+
+  return {
+    buildHuman, buildNPC, NPC_LOOKS, buildPromptRing, buildMemoryGlow,
+  };
+})();
+
+
+// ===== quests.js =====
+// ============================================================
+// quests.js — Görevler, diyalog ağaçları, başarımlar
+// ============================================================
+
+const QUESTS_DATA = (function () {
+  "use strict";
+
+  // Her NPC'nin konumu, görünümü ve bağlı olduğu görev zinciri.
+  // dialogues: state -> { speaker, line, options:[{text, next, action}] }
+  // action değerleri main.js'de yorumlanır: 'acceptQuest', 'completeQuest', 'giveItem', vs.
+
+  const NPCS = [
+    {
+      id: 'bakkal_ahmet',
+      look: 'bakkal',
+      name: 'Ahmet Usta',
+      x: -9, z: -7.3, ry: Math.PI,
+      quest: 'q_pekmez',
+      dialogues: {
+        start: {
+          speaker: 'Ahmet Usta',
+          line: '"Hoş geldin evladım. Bu mahallede yeni görüyorum seni. Niğde pekmezinin tadına baktın mı hiç?"',
+          options: [
+            { text: '1. Henüz bakmadım, anlat bana.', next: 'offer' },
+            { text: '2. Sadece geziyorum, görüşürüz.', next: null },
+          ],
+        },
+        offer: {
+          speaker: 'Ahmet Usta',
+          line: '"Çarşı başındaki Zeynep Hanım\'ın pekmezi meşhurdur ama bana borcunu unutmuş. Ona gidip bir küp pekmez istesen, sana da ikram ederim. Hem kalenin yolunu da gösteririm."',
+          options: [
+            { text: '1. Olur, gidip konuşayım.', next: null, action: 'acceptQuest', quest: 'q_pekmez' },
+            { text: '2. Şimdi vaktim yok.', next: null },
+          ],
+        },
+        questActive: {
+          speaker: 'Ahmet Usta',
+          line: '"Zeynep Hanım\'ı buldun mu? Çarşının doğusunda, tente altındaki dükkanda olur kendisi."',
+          options: [{ text: '1. Tamam, gidiyorum.', next: null }],
+        },
+        questReady: {
+          speaker: 'Ahmet Usta',
+          line: '"Pekmezi getirdin demek! Aferin sana. Al bakalım, bu da senin hakkın — bir hatıra biriktir."',
+          options: [{ text: '1. Sağ ol Ahmet Usta.', next: null, action: 'completeQuest', quest: 'q_pekmez' }],
+        },
+        questDone: {
+          speaker: 'Ahmet Usta',
+          line: '"Kaleye çıkmak istiyorsan güneyden dolan, bekçi Hasan\'a selam söyle, seni içeri alır."',
+          options: [{ text: '1. Anladım, teşekkürler.', next: null }],
+        },
+      },
+    },
+    {
+      id: 'pekmezci_zeynep',
+      look: 'pekmezci',
+      name: 'Zeynep Hanım',
+      x: 26, z: -2.3, ry: -Math.PI/2,
+      quest: 'q_pekmez_deliver',
+      dialogues: {
+        start: {
+          speaker: 'Zeynep Hanım',
+          line: '"Buyur evladım, taze pekmez var. Ahmet mi gönderdi seni?"',
+          options: [
+            { text: '1. Evet, borcunu hatırlatmamı istedi.', next: 'give', condition: 'q_pekmez_active' },
+            { text: '2. Hayır, sadece bakıyorum.', next: null },
+          ],
+        },
+        give: {
+          speaker: 'Zeynep Hanım',
+          line: '"Ah, haklı tabii! Al bu küpü ona ver, kusura bakmasın de. Sen de iyi bir elçisin, sana da bir tane ayırdım."',
+          options: [{ text: '1. İletirim, sağ olun.', next: null, action: 'completePart', quest: 'q_pekmez' }],
+        },
+        idle: {
+          speaker: 'Zeynep Hanım',
+          line: '"Pekmezi Ahmet\'e ilettin mi bari?"',
+          options: [{ text: '1. İlettim, teşekkür etti.', next: null }],
+        },
+      },
+    },
+    {
+      id: 'demirci_riza',
+      look: 'demirci',
+      name: 'Rıza Usta',
+      x: 26, z: -14.3, ry: 0,
+      quest: 'q_demir',
+      dialogues: {
+        start: {
+          speaker: 'Rıza Usta',
+          line: '"Ocağın başında kırk yıllık çekicimi kaybettim. Çarşıda görürsen söyle bana, bulana bir bıçak hediye ederim."',
+          options: [
+            { text: '1. Gözüm açık olur, ararım.', next: null, action: 'acceptQuest', quest: 'q_demir' },
+            { text: '2. Şimdilik geçeyim.', next: null },
+          ],
+        },
+        questActive: {
+          speaker: 'Rıza Usta',
+          line: '"Çekici buldun mu hâlâ? Demirci dükkanlarının ve eski evlerin etrafına bakmayı unutma."',
+          options: [{ text: '1. Aramaya devam.', next: null }],
+        },
+        questReady: {
+          speaker: 'Rıza Usta',
+          line: '"İşte bu! Sağ ol evladım. Al sana sözünü ettiğim bıçağı — kalenin merdivenleri kaygandır, dikkatli çık."',
+          options: [{ text: '1. Teşekkürler Rıza Usta.', next: null, action: 'completeQuest', quest: 'q_demir' }],
+        },
+        questDone: {
+          speaker: 'Rıza Usta',
+          line: '"Bıçağı beğendin mi? İyi günlerde kullan."',
+          options: [{ text: '1. Beğendim, sağ ol.', next: null }],
+        },
+      },
+    },
+    {
+      id: 'dokumaci_elif',
+      look: 'dokumaci',
+      name: 'Elif Hanım',
+      x: -42, z: -2.3, ry: Math.PI/2,
+      quest: 'q_dokuma',
+      dialogues: {
+        start: {
+          speaker: 'Elif Hanım',
+          line: '"Bu mahalle yüz yıllardır dokuma yapar. Ama benim ipliklerim bitti. Kale eteğindeki yaşlı Fatma Teyze\'de eski iplik yumakları olduğunu biliyorum, ondan biraz isteyebilir misin?"',
+          options: [
+            { text: '1. Giderim, sorarım.', next: null, action: 'acceptQuest', quest: 'q_dokuma' },
+            { text: '2. Başka zaman.', next: null },
+          ],
+        },
+        questActive: {
+          speaker: 'Elif Hanım',
+          line: '"Fatma Teyze\'yi kale eteğinde, çayhanenin yakınında bulursun."',
+          options: [{ text: '1. Anladım.', next: null }],
+        },
+        questReady: {
+          speaker: 'Elif Hanım',
+          line: '"Bu iplikler tam istediğim gibi! Sana da bir hatıra bırakayım, kalenin sırrını bilen sensin artık."',
+          options: [{ text: '1. Sağ olun.', next: null, action: 'completeQuest', quest: 'q_dokuma' }],
+        },
+        questDone: {
+          speaker: 'Elif Hanım',
+          line: '"Dokumalarım yeniden canlandı, sayende."',
+          options: [{ text: '1. Ne demek.', next: null }],
+        },
+      },
+    },
+    {
+      id: 'yasli_fatma',
+      look: 'yasli',
+      name: 'Fatma Teyze',
+      x: 0, z: -20.3, ry: 0,
+      quest: 'q_dokuma_deliver',
+      dialogues: {
+        start: {
+          speaker: 'Fatma Teyze',
+          line: '"Elif mi gönderdi? O kızın elinden bir şey gelmez iplik olmadan. Al bakalım şu yumakları."',
+          options: [
+            { text: '1. Sağ olun Fatma Teyze.', next: null, action: 'completePart', quest: 'q_dokuma', condition: 'q_dokuma_active' },
+            { text: '2. Hayır, sadece selam.', next: null },
+          ],
+        },
+        idle: {
+          speaker: 'Fatma Teyze',
+          line: '"Çayhanede otur biraz, yorulmuşsun gibi görünüyorsun evladım."',
+          options: [{ text: '1. Teşekkürler.', next: null }],
+        },
+      },
+    },
+    {
+      id: 'bekci_hasan',
+      look: 'bekci',
+      name: 'Hasan Bekçi',
+      x: -1, z: -28, ry: 0,
+      quest: 'q_kale',
+      dialogues: {
+        start: {
+          speaker: 'Hasan Bekçi',
+          line: '"Kaleye çıkmak isteyen çoktur ama az kişi gerçekten kalenin hikayesini bilmek ister. Çarşıdaki esnafla konuşup mahalleyi tanırsan, sana kalenin sırrını anlatırım."',
+          options: [
+            { text: '1. Mahalleyi geziyorum zaten.', next: null, action: 'acceptQuest', quest: 'q_kale' },
+            { text: '2. Sadece içeri girmek istiyorum.', next: 'allow' },
+          ],
+        },
+        allow: {
+          speaker: 'Hasan Bekçi',
+          line: '"Girebilirsin, kapı açık. Ama hikayesini bilmeden gezmek, taşları görüp ruhunu görmemek gibidir."',
+          options: [{ text: '1. Haklısın, önce mahalleyi tanıyayım.', next: null, action: 'acceptQuest', quest: 'q_kale' }],
+        },
+        questActive: {
+          speaker: 'Hasan Bekçi',
+          line: '"Esnafla konuştun mu? Ahmet, Rıza ve Elif\'in işlerini hallettiysen kaleye çıkmaya hazırsın."',
+          options: [{ text: '1. Devam ediyorum.', next: null }],
+        },
+        questReady: {
+          speaker: 'Hasan Bekçi',
+          line: '"Demek mahalleyi gerçekten tanıdın. Öyleyse dinle: Bu kale, Bizans\'tan Selçuklu\'ya, Karamanoğlu\'ndan Osmanlı\'ya kadar nöbet değiştirmiş bir taş bekçidir. Şimdi tepeye çık, hikayeni tamamla."',
+          options: [{ text: '1. Çıkıyorum.', next: null, action: 'completeQuest', quest: 'q_kale' }],
+        },
+        questDone: {
+          speaker: 'Hasan Bekçi',
+          line: '"Kaleyi gördün mü? Her taşında bir nöbetçinin nefesi vardır."',
+          options: [{ text: '1. Gördüm, etkileyici.', next: null }],
+        },
+      },
+    },
+  ];
+
+  // ---------- Görev tanımları ----------
+  // type: 'talk' (NPC ile konuş), 'fetch' (item al, başka NPC'ye götür), 'collect' (N hatıra topla), 'visit' (bir yere git)
+  const QUESTS = {
+    q_pekmez: {
+      name: 'Pekmez Borcu',
+      desc: 'Zeynep Hanım\'dan Ahmet Usta için bir küp pekmez al.',
+      descActive: 'Çarşı başındaki Zeynep Hanım\'ı bul.',
+      descReady: 'Pekmezi Ahmet Usta\'ya teslim et.',
+      giver: 'bakkal_ahmet',
+      stages: ['active', 'part_done', 'ready', 'done'],
+      reward: 'Hatıra: Pekmez Küpü',
+    },
+    q_demir: {
+      name: 'Kayıp Çekiç',
+      desc: 'Rıza Usta\'nın kayıp çekicini bul.',
+      descActive: 'Çarşı çevresinde, evlerin yakınında ara.',
+      descReady: 'Çekici Rıza Usta\'ya götür.',
+      giver: 'demirci_riza',
+      stages: ['active', 'ready', 'done'],
+      reward: 'Hatıra: Demirci Çekici',
+      itemX: 26, itemZ: -16.5, itemId: 'mem3',
+    },
+    q_dokuma: {
+      name: 'Eksik İplik',
+      desc: 'Elif Hanım için Fatma Teyze\'den iplik yumağı al.',
+      descActive: 'Kale eteğindeki Fatma Teyze\'yi bul.',
+      descReady: 'İplikleri Elif Hanım\'a teslim et.',
+      giver: 'dokumaci_elif',
+      stages: ['active', 'part_done', 'ready', 'done'],
+      reward: 'Hatıra: Dokuma Mekiği',
+    },
+    q_kale: {
+      name: 'Kalenin Sırrı',
+      desc: 'Mahalledeki üç esnafla (Ahmet, Rıza, Elif) konuş, sonra Hasan Bekçi ile tekrar konuş.',
+      descActive: 'Ahmet, Rıza ve Elif ile konuş.',
+      descReady: 'Hasan Bekçi ile tekrar konuş ve kaleye çık.',
+      giver: 'bekci_hasan',
+      stages: ['active', 'ready', 'done'],
+      reward: 'Başarım: Kale Bekçisi',
+    },
+  };
+
+  // ---------- Başarımlar ----------
+  const ACHIEVEMENTS = {
+    ach_ilk_konusma: { name: 'İlk Tanışma', desc: 'Bir NPC ile konuş.' },
+    ach_ilk_gorev: { name: 'Elçi', desc: 'Bir görevi tamamla.' },
+    ach_tum_esnaf: { name: 'Mahalle Dostu', desc: 'Tüm esnafla konuş.' },
+    ach_tum_gorevler: { name: 'Niğde\'nin Evladı', desc: 'Tüm görevleri tamamla.' },
+    ach_ilk_hatira: { name: 'Hatıra Avcısı', desc: 'İlk gizli hatırayı bul.' },
+    ach_tum_hatiralar: { name: 'Kalenin Hafızası', desc: 'Tüm gizli hatıraları bul.' },
+    ach_kale_tepe: { name: 'Tepedeki Bekçi', desc: 'Kalenin tepesine çık.' },
+    ach_dusuk: { name: 'Sert İniş', desc: 'Bir yerden düş.' },
+  };
+
+  return { NPCS, QUESTS, ACHIEVEMENTS };
+})();
+
+
+// ===== ui.js =====
+// ============================================================
+// ui.js — Minimap, büyük harita, diyalog kutusu, toast/başarım gösterimi
+// ============================================================
+
+const UI = (function () {
+  "use strict";
+
+  const WORLD_HALF = 70; // harita dünya koordinat yarı genişliği (minimap/bigmap ölçeklemesi için)
+
+  const minimapCanvas = document.getElementById('minimap');
+  const minimapCtx = minimapCanvas.getContext('2d');
+  const bigMapCanvas = document.getElementById('bigMap');
+  const bigMapCtx = bigMapCanvas.getContext('2d');
+  const bigMapWrap = document.getElementById('bigMapWrap');
+
+  let bigMapOpen = false;
+
+  function worldToMap(x, z, size, centerX, centerZ, zoom) {
+    const scale = (size / 2) / (WORLD_HALF / (zoom || 1));
+    return {
+      x: size/2 + (x - centerX) * scale,
+      y: size/2 + (z - centerZ) * scale,
+    };
+  }
+
+  function drawRoadsAndBuildings(ctx, size, centerX, centerZ, zoom, playerAngleForRotation) {
+    ctx.clearRect(0, 0, size, size);
+    ctx.fillStyle = '#1a160e';
+    ctx.fillRect(0, 0, size, size);
+
+    // Yollar
+    ctx.strokeStyle = '#5a4f38';
+    ctx.lineCap = 'round';
+    WORLD.ROADS.forEach(r => {
+      const p1 = worldToMap(r.x1, r.z1, size, centerX, centerZ, zoom);
+      const p2 = worldToMap(r.x2, r.z2, size, centerX, centerZ, zoom);
+      ctx.lineWidth = Math.max(1.5, r.width * (size / WORLD_HALF) * 0.5 * (zoom||1));
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    });
+
+    // Meydan
+    const plazaP = worldToMap(WORLD.PLAZA.x, WORLD.PLAZA.z, size, centerX, centerZ, zoom);
+    ctx.fillStyle = '#5a4f38';
+    ctx.beginPath();
+    ctx.arc(plazaP.x, plazaP.y, WORLD.PLAZA.r * (size/WORLD_HALF) * 0.5 * (zoom||1), 0, Math.PI*2);
+    ctx.fill();
+
+    // Binalar
+    ctx.fillStyle = '#3a3424';
+    WORLD.BUILDINGS.forEach(b => {
+      const p = worldToMap(b.x, b.z, size, centerX, centerZ, zoom);
+      const w = (b.opts && b.opts.w ? b.opts.w : 5) * (size/WORLD_HALF) * 0.5 * (zoom||1);
+      ctx.fillRect(p.x - w/2, p.y - w/2, w, w);
+    });
+
+    // Kale (büyük blok + halka)
+    const kp = worldToMap(0, -42, size, centerX, centerZ, zoom);
+    const kr = 16 * (size/WORLD_HALF) * 0.5 * (zoom||1);
+    ctx.fillStyle = '#7d6c4a';
+    ctx.beginPath();
+    ctx.arc(kp.x, kp.y, kr, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = '#d6a854';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  function drawMarkers(ctx, size, centerX, centerZ, zoom, gameState) {
+    // Hatıralar (toplanmamış)
+    WORLD.MEMORIES.forEach(m => {
+      if (gameState.collectedMemories.has(m.id)) return;
+      const p = worldToMap(m.x, m.z, size, centerX, centerZ, zoom);
+      if (p.x < -10 || p.x > size+10 || p.y < -10 || p.y > size+10) return;
+      ctx.fillStyle = '#d6a854';
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y-4);
+      ctx.lineTo(p.x+4, p.y);
+      ctx.lineTo(p.x, p.y+4);
+      ctx.lineTo(p.x-4, p.y);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // NPC'ler (görev durumuna göre renk)
+    QUESTS_DATA.NPCS.forEach(npc => {
+      const p = worldToMap(npc.x, npc.z, size, centerX, centerZ, zoom);
+      if (p.x < -10 || p.x > size+10 || p.y < -10 || p.y > size+10) return;
+      const status = gameState.getNpcQuestStatus(npc);
+      let color = '#9a8f73';
+      if (status === 'available') color = '#e8c84a';
+      else if (status === 'active') color = '#5a9ad6';
+      else if (status === 'ready') color = '#4ad65a';
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4, 0, Math.PI*2);
+      ctx.fill();
+      if (status === 'available' || status === 'ready') {
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 6, 0, Math.PI*2);
+        ctx.stroke();
+      }
+    });
+
+    // Oyuncu (ok)
+    const pp = worldToMap(gameState.player.pos.x, gameState.player.pos.z, size, centerX, centerZ, zoom);
+    ctx.save();
+    ctx.translate(pp.x, pp.y);
+    ctx.rotate(gameState.player.yaw);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(0, -7);
+    ctx.lineTo(5, 6);
+    ctx.lineTo(0, 3);
+    ctx.lineTo(-5, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function renderMinimap(gameState) {
+    const size = minimapCanvas.width;
+    const cx = gameState.player.pos.x;
+    const cz = gameState.player.pos.z;
+    drawRoadsAndBuildings(minimapCtx, size, cx, cz, 1.8);
+    drawMarkers(minimapCtx, size, cx, cz, 1.8, gameState);
+  }
+
+  function renderBigMap(gameState) {
+    const size = bigMapCanvas.width;
+    drawRoadsAndBuildings(bigMapCtx, size, 0, -10, 1.0);
+    drawMarkers(bigMapCtx, size, 0, -10, 1.0, gameState);
+  }
+
+  function toggleBigMap(gameState) {
+    bigMapOpen = !bigMapOpen;
+    bigMapWrap.style.display = bigMapOpen ? 'flex' : 'none';
+    if (bigMapOpen) renderBigMap(gameState);
+    return bigMapOpen;
+  }
+
+  function isBigMapOpen() { return bigMapOpen; }
+  function closeBigMap() { bigMapOpen = false; bigMapWrap.style.display = 'none'; }
+
+  // ---------- Toast ----------
+  const toastBox = document.getElementById('toastBox');
+  let toastTimer = null;
+  function showToast(text) {
+    toastBox.textContent = text;
+    toastBox.style.opacity = '1';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastBox.style.opacity = '0'; }, 2600);
+  }
+
+  // ---------- Başarım ----------
+  const achToast = document.getElementById('achToast');
+  const achName = document.getElementById('achName');
+  let achQueue = [];
+  let achShowing = false;
+  function showAchievement(name) {
+    achQueue.push(name);
+    if (!achShowing) processAchQueue();
+  }
+  function processAchQueue() {
+    if (achQueue.length === 0) { achShowing = false; return; }
+    achShowing = true;
+    const name = achQueue.shift();
+    achName.textContent = name;
+    achToast.classList.add('show');
+    setTimeout(() => {
+      achToast.classList.remove('show');
+      setTimeout(processAchQueue, 400);
+    }, 2800);
+  }
+
+  // ---------- Diyalog ----------
+  const dlgEl = document.getElementById('dialogue');
+  const dlgSpeaker = document.getElementById('dlgSpeaker');
+  const dlgLine = document.getElementById('dlgLine');
+  const dlgOptions = document.getElementById('dlgOptions');
+  let dialogueOpen = false;
+  let currentOptionHandlers = [];
+
+  function openDialogue(speaker, line, options, onSelect) {
+    dialogueOpen = true;
+    dlgEl.style.display = 'flex';
+    dlgSpeaker.textContent = speaker;
+    dlgLine.textContent = line;
+    dlgOptions.innerHTML = '';
+    currentOptionHandlers = [];
+    options.forEach((opt, i) => {
+      const div = document.createElement('div');
+      div.className = 'opt';
+      div.innerHTML = '<span class="key">' + (i+1) + '</span>' + opt.text.replace(/^\d+\.\s*/, '');
+      div.addEventListener('click', () => onSelect(i));
+      dlgOptions.appendChild(div);
+      currentOptionHandlers.push(() => onSelect(i));
+    });
+  }
+  function closeDialogue() {
+    dialogueOpen = false;
+    dlgEl.style.display = 'none';
+  }
+  function isDialogueOpen() { return dialogueOpen; }
+  function selectDialogueOptionByKey(num) {
+    const idx = num - 1;
+    if (idx >= 0 && idx < currentOptionHandlers.length) currentOptionHandlers[idx]();
+  }
+
+  // ---------- Quest panel ----------
+  const questNameEl = document.getElementById('questName');
+  const questDescEl = document.getElementById('questDesc');
+  function updateQuestPanel(name, desc) {
+    questNameEl.textContent = name || '—';
+    questDescEl.textContent = desc || 'Mahallede dolaşıp esnafla konuş.';
+  }
+
+  // ---------- Stats panel ----------
+  const memCountEl = document.getElementById('memCount');
+  const memTotalEl = document.getElementById('memTotal');
+  const achCountEl = document.getElementById('achCount');
+  const achTotalEl = document.getElementById('achTotal');
+  function updateStats(memCount, memTotal, achCount, achTotal) {
+    memCountEl.textContent = memCount;
+    memTotalEl.textContent = memTotal;
+    achCountEl.textContent = achCount;
+    achTotalEl.textContent = achTotal;
+  }
+
+  // ---------- Interact prompt ----------
+  const interactPromptEl = document.getElementById('interactPrompt');
+  function setInteractPrompt(visible, text) {
+    interactPromptEl.style.display = visible ? 'block' : 'none';
+    if (text) interactPromptEl.textContent = text;
+  }
+
+  return {
+    renderMinimap, renderBigMap, toggleBigMap, isBigMapOpen, closeBigMap,
+    showToast, showAchievement,
+    openDialogue, closeDialogue, isDialogueOpen, selectDialogueOptionByKey,
+    updateQuestPanel, updateStats, setInteractPrompt,
+  };
+})();
+
+
+// ===== main.js =====
+// ============================================================
+// main.js — Sahne kurulumu, oyuncu kontrolü, görev mantığı, ana döngü
+// ============================================================
+
+(function () {
+  "use strict";
+
+  // ---------- Sahne / Kamera / Renderer ----------
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xcfa86a);
+  scene.fog = new THREE.Fog(0xd8b482, 25, 130);
+
+  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 500);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+
+  // ---------- Işıklandırma (öğleden sonra, sıcak Anadolu ışığı) ----------
+  const sun = new THREE.DirectionalLight(0xfff1d6, 1.4);
+  sun.position.set(40, 60, 20);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -90;
+  sun.shadow.camera.right = 90;
+  sun.shadow.camera.top = 90;
+  sun.shadow.camera.bottom = -90;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 200;
+  sun.shadow.bias = -0.0015;
+  scene.add(sun);
+
+  const ambient = new THREE.HemisphereLight(0xcfe0ff, 0x8a7350, 0.65);
+  scene.add(ambient);
+
+  // ---------- Dünyayı inşa et ----------
+  const mats = WORLD.buildMaterials();
+
+  const ground = WORLD.buildGroundPlane(mats);
+  scene.add(ground);
+
+  WORLD.ROADS.forEach(r => scene.add(WORLD.buildRoad(mats, r.x1, r.z1, r.x2, r.z2, r.width)));
+  scene.add(WORLD.buildPlaza(mats, WORLD.PLAZA.x, WORLD.PLAZA.z, WORLD.PLAZA.r));
+
+  const buildingColliders = []; // {x,z,w,d}
+  WORLD.BUILDINGS.forEach(b => {
+    let mesh;
+    if (b.type === 'shop') mesh = WORLD.buildShop(mats, b.opts || {});
+    else mesh = WORLD.buildStoneHouse(mats, b.opts || {});
+    mesh.position.set(b.x, 0, b.z);
+    mesh.rotation.y = b.ry || 0;
+    scene.add(mesh);
+    const fp = mesh.userData.footprint || { w: 6, d: 6 };
+    buildingColliders.push({ x: b.x, z: b.z, w: fp.w, d: fp.d, ry: b.ry || 0 });
+  });
+
+  const kale = WORLD.buildKale(mats);
+  scene.add(kale);
+  // Kale dış sınır çarpışması (basit dairesel duvar - oyuncu tepeye sadece girişten çıkabilir)
+  const kaleCenter = new THREE.Vector3(0, 0, -42);
+  const kaleWallR = 16 * 0.58; // ROADS/buildKale ile uyumlu
+  const kaleOuterR = 16 * 0.95;
+  const kaleEntranceAngle = Math.PI / 2; // buildKale içindeki gateAng ile aynı
+
+  WORLD.TREES.forEach(t => {
+    const tree = WORLD.buildTree(mats);
+    tree.position.set(t.x, 0, t.z);
+    tree.rotation.y = Math.random() * Math.PI * 2;
+    scene.add(tree);
+    buildingColliders.push({ x: t.x, z: t.z, w: 1.4, d: 1.4, ry: 0 });
+  });
+
+  WORLD.LAMPS.forEach(l => {
+    const lamp = WORLD.buildLamp(mats);
+    lamp.position.set(l.x, 0, l.z);
+    scene.add(lamp);
+  });
+
+  // ---------- Hatıralar (gizli eşyalar) ----------
+  const memoryMeshes = {};
+  WORLD.MEMORIES.forEach(m => {
+    const g = new THREE.Group();
+    const chest = WORLD.buildChest(mats);
+    g.add(chest);
+    const glow = ENTITIES.buildMemoryGlow();
+    glow.position.y = 0.75;
+    g.add(glow);
+    const light = new THREE.PointLight(0xd6a854, 0.5, 4, 2);
+    light.position.y = 0.6;
+    g.add(light);
+    g.position.set(m.x, 0, m.z);
+    scene.add(g);
+    memoryMeshes[m.id] = { group: g, glow, collected: false, def: m };
+  });
+
+  // ---------- NPC'ler ----------
+  const npcInstances = {};
+  QUESTS_DATA.NPCS.forEach(npc => {
+    const model = ENTITIES.buildNPC(npc.look);
+    model.position.set(npc.x, 0, npc.z);
+    model.rotation.y = npc.ry || 0;
+    scene.add(model);
+
+    const ring = ENTITIES.buildPromptRing();
+    ring.position.set(npc.x, 0.05, npc.z);
+    ring.visible = false;
+    scene.add(ring);
+
+    npcInstances[npc.id] = { def: npc, model, ring, bobPhase: Math.random()*Math.PI*2 };
+  });
+
+  // ---------- Starfield kaldırıldı; gündüz sahnesi olduğu için bulutlar ekleyelim ----------
+  function buildClouds() {
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xfff8ea, roughness: 1, flatShading: true, transparent: true, opacity: 0.9 });
+    for (let i = 0; i < 10; i++) {
+      const g = new THREE.Group();
+      const puffs = 3 + Math.floor(Math.random()*3);
+      for (let j = 0; j < puffs; j++) {
+        const s = new THREE.Mesh(new THREE.IcosahedronGeometry(2 + Math.random()*1.5, 0), cloudMat);
+        s.position.set((Math.random()-0.5)*4, Math.random()*1, (Math.random()-0.5)*3);
+        g.add(s);
+      }
+      const ang = Math.random()*Math.PI*2;
+      const dist = 60 + Math.random()*50;
+      g.position.set(Math.cos(ang)*dist, 28 + Math.random()*10, Math.sin(ang)*dist);
+      scene.add(g);
+    }
+  }
+  buildClouds();
+
+  // ============================================================
+  // GAME STATE
+  // ============================================================
+
+  const gameState = {
+    player: {
+      pos: new THREE.Vector3(0, 1.7, 18),
+      vel: new THREE.Vector3(0, 0, 0),
+      yaw: Math.PI,
+      pitch: -0.08,
+      height: 1.7,
+      radius: 0.4,
+      grounded: false,
+    },
+    questProgress: {},   // questId -> 'active' | 'part_done' | 'ready' | 'done'
+    talkedTo: new Set(), // npc id'ler
+    collectedMemories: new Set(),
+    unlockedAchievements: new Set(),
+    onKaleTop: false,
+    hasFallen: false,
+    getNpcQuestStatus(npcDef) {
+      const qid = npcDef.quest;
+      if (!qid) return 'none';
+      const status = this.questProgress[qid];
+      const q = QUESTS_DATA.QUESTS[qid];
+      if (!status) {
+        // Bağımlılık kontrolü: q_pekmez_deliver / q_dokuma_deliver gibi tali NPC'ler
+        return 'available';
+      }
+      if (status === 'done') return 'done';
+      if (status === 'ready') return 'ready';
+      return 'active';
+    },
+  };
+
+  const TOTAL_MEMORIES = WORLD.MEMORIES.length;
+  const TOTAL_ACHIEVEMENTS = Object.keys(QUESTS_DATA.ACHIEVEMENTS).length;
+
+  function unlockAchievement(id) {
+    if (gameState.unlockedAchievements.has(id)) return;
+    gameState.unlockedAchievements.add(id);
+    const def = QUESTS_DATA.ACHIEVEMENTS[id];
+    UI.showAchievement(def.name);
+    refreshStatsPanel();
+    if (gameState.unlockedAchievements.size >= TOTAL_ACHIEVEMENTS) {
+      // (tüm başarımlar açıldı - özel bir şey istenirse buraya eklenir)
+    }
+  }
+
+  function refreshStatsPanel() {
+    UI.updateStats(
+      gameState.collectedMemories.size, TOTAL_MEMORIES,
+      gameState.unlockedAchievements.size, TOTAL_ACHIEVEMENTS
+    );
+  }
+
+  function refreshQuestPanel() {
+    // Aktif/ready durumda olan ilk görevi göster; yoksa genel mesaj
+    let shown = null;
+    for (const qid in gameState.questProgress) {
+      const st = gameState.questProgress[qid];
+      if (st === 'active' || st === 'part_done' || st === 'ready') { shown = qid; break; }
+    }
+    if (shown) {
+      const q = QUESTS_DATA.QUESTS[shown];
+      const st = gameState.questProgress[shown];
+      const desc = (st === 'ready') ? q.descReady : (q.descActive || q.desc);
+      UI.updateQuestPanel(q.name, desc);
+    } else {
+      UI.updateQuestPanel('—', 'Mahallede dolaşıp esnafla konuş (E ile etkileşim).');
+    }
+  }
+
+  // ---------- Görev mantığı yardımcıları ----------
+  function acceptQuest(qid) {
+    if (gameState.questProgress[qid]) return;
+    gameState.questProgress[qid] = 'active';
+    UI.showToast('Yeni görev: ' + QUESTS_DATA.QUESTS[qid].name);
+    refreshQuestPanel();
+  }
+  function completePart(qid) {
+    gameState.questProgress[qid] = 'ready';
+    // İlgili teslimat NPC'sinin item'ını dünyaya koy (görsel olarak basitleştirilmiş; doğrudan ready'e geçiyoruz)
+    refreshQuestPanel();
+  }
+  function completeQuest(qid) {
+    gameState.questProgress[qid] = 'done';
+    UI.showToast('Görev tamamlandı: ' + QUESTS_DATA.QUESTS[qid].name);
+    unlockAchievement('ach_ilk_gorev');
+    refreshQuestPanel();
+    checkAllQuestsDone();
+    checkAllMerchantsTalked();
+  }
+  function checkAllQuestsDone() {
+    const allDone = ['q_pekmez','q_demir','q_dokuma','q_kale'].every(q => gameState.questProgress[q] === 'done');
+    if (allDone) unlockAchievement('ach_tum_gorevler');
+  }
+  function checkAllMerchantsTalked() {
+    const merchants = ['bakkal_ahmet','pekmezci_zeynep','demirci_riza','dokumaci_elif','yasli_fatma','bekci_hasan'];
+    const all = merchants.every(id => gameState.talkedTo.has(id));
+    if (all) unlockAchievement('ach_tum_esnaf');
+  }
+
+  // q_kale özel mantığı: q_pekmez, q_demir, q_dokuma hepsi 'done' olduğunda q_kale 'ready' yapılabilir
+  function maybeAdvanceKaleQuest() {
+    if (gameState.questProgress['q_kale'] !== 'active') return;
+    const need = ['q_pekmez', 'q_demir', 'q_dokuma'];
+    if (need.every(q => gameState.questProgress[q] === 'done')) {
+      gameState.questProgress['q_kale'] = 'ready';
+      refreshQuestPanel();
+    }
+  }
+
+  // ============================================================
+  // DİYALOG YÜRÜTÜCÜ
+  // ============================================================
+
+  function getDialogueStateKey(npcDef) {
+    const qid = npcDef.quest;
+    const status = qid ? gameState.questProgress[qid] : null;
+
+    // Özel: teslimat NPC'leri (pekmezci, fatma) kendi sorgu mantığına bakar
+    if (npcDef.id === 'pekmezci_zeynep') {
+      if (gameState.questProgress['q_pekmez'] === 'active') return 'start';
+      if (gameState.questProgress['q_pekmez'] === 'ready' || gameState.questProgress['q_pekmez'] === 'done') return 'idle';
+      return 'start';
+    }
+    if (npcDef.id === 'yasli_fatma') {
+      if (gameState.questProgress['q_dokuma'] === 'active') return 'start';
+      if (gameState.questProgress['q_dokuma'] === 'ready' || gameState.questProgress['q_dokuma'] === 'done') return 'idle';
+      return 'start';
+    }
+
+    if (!status) return 'start';
+    if (status === 'active') return 'questActive';
+    if (status === 'ready') return 'questReady';
+    if (status === 'done') return 'questDone';
+    return 'start';
+  }
+
+  function runDialogueNode(npcDef, stateKey) {
+    const node = npcDef.dialogues[stateKey];
+    if (!node) { UI.closeDialogue(); return; }
+
+    const validOptions = node.options.filter(opt => {
+      if (!opt.condition) return true;
+      if (opt.condition === 'q_pekmez_active') return gameState.questProgress['q_pekmez'] === 'active';
+      if (opt.condition === 'q_dokuma_active') return gameState.questProgress['q_dokuma'] === 'active';
+      return true;
+    });
+
+    UI.openDialogue(node.speaker, node.line, validOptions, (idx) => {
+      const opt = validOptions[idx];
+      if (opt.action === 'acceptQuest') acceptQuest(opt.quest);
+      if (opt.action === 'completePart') {
+        completePart(opt.quest);
+        // pekmez/dokuma akışında: parça teslim alındıktan sonra ana NPC'ye dönünce 'ready' düğümü tetiklenir
+      }
+      if (opt.action === 'completeQuest') {
+        completeQuest(opt.quest);
+        maybeAdvanceKaleQuest();
+      }
+      if (opt.next) {
+        runDialogueNode(npcDef, opt.next);
+      } else {
+        UI.closeDialogue();
+      }
+    });
+  }
+
+  function talkToNpc(npcId) {
+    const inst = npcInstances[npcId];
+    if (!inst) return;
+    const npcDef = inst.def;
+    gameState.talkedTo.add(npcId);
+    if (gameState.talkedTo.size === 1) unlockAchievement('ach_ilk_konusma');
+
+    const stateKey = getDialogueStateKey(npcDef);
+    runDialogueNode(npcDef, stateKey);
+
+    // q_kale: esnafla konuşma sayacı (Ahmet/Rıza/Elif tamamlandıysa zaten q'lar done olur, maybeAdvance tetiklenir)
+    maybeAdvanceKaleQuest();
+  }
+
+  // ============================================================
+  // GİRİŞ (Input) — Klavye/Fare + Dokunmatik (mobil)
+  // ============================================================
+
+  const keys = {};
+  const touchMove = { x: 0, z: 0 }; // joystick'ten gelen analog değer (-1..1)
+  let jumpRequested = false; // dokunmatik zıpla butonu basıldığında bir kerelik tetik
+
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+
+    if (UI.isDialogueOpen()) {
+      if (e.code === 'Digit1') UI.selectDialogueOptionByKey(1);
+      if (e.code === 'Digit2') UI.selectDialogueOptionByKey(2);
+      if (e.code === 'Digit3') UI.selectDialogueOptionByKey(3);
+      return;
+    }
+
+    if (e.code === 'KeyM' && gameStarted && !gameOver) {
+      const open = UI.toggleBigMap(gameState);
+      if (open) document.exitPointerLock();
+    }
+    if (e.code === 'KeyR' && gameStarted) {
+      restartGame();
+    }
+    if (e.code === 'KeyE' && gameStarted && !gameOver && !UI.isBigMapOpen()) {
+      tryInteract();
+    }
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  let pointerLocked = false;
+  const canvas = renderer.domElement;
+  canvas.addEventListener('click', () => {
+    if (gameStarted && !gameOver && !UI.isDialogueOpen() && !UI.isBigMapOpen() && !isTouchDevice) {
+      canvas.requestPointerLock();
+    }
+  });
+  document.addEventListener('pointerlockchange', () => {
+    pointerLocked = document.pointerLockElement === canvas;
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (!pointerLocked || UI.isDialogueOpen() || UI.isBigMapOpen()) return;
+    gameState.player.yaw -= e.movementX * 0.0022;
+    gameState.player.pitch -= e.movementY * 0.0022;
+    gameState.player.pitch = Math.max(-1.1, Math.min(1.1, gameState.player.pitch));
+  });
+
+  // ---------- Dokunmatik kontrol tespiti ----------
+  const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+
+  const touchControlsEl = document.getElementById('touchControls');
+  const touchButtonsEl = document.getElementById('touchButtons');
+  const btnInteractEl = document.getElementById('btnInteract');
+  const mobileMapBtnEl = document.getElementById('mobileMapBtn');
+  const mobileMenuBtnEl = document.getElementById('mobileMenuBtn');
+  const joystickZoneEl = document.getElementById('joystickZone');
+  const joystickBaseEl = document.getElementById('joystickBase');
+  const joystickStickEl = document.getElementById('joystickStick');
+  const lookZoneEl = document.getElementById('lookZone');
+  const btnJumpEl = document.getElementById('btnJump');
+
+  function enableTouchUI() {
+    touchControlsEl.classList.add('active');
+    touchButtonsEl.classList.add('active');
+    btnInteractEl.classList.add('active');
+    mobileMapBtnEl.classList.add('active');
+    mobileMenuBtnEl.classList.add('active');
+  }
+
+  // ---------- Sanal joystick (sol alan) ----------
+  let joystickActive = false;
+  let joystickTouchId = null;
+  let joystickOriginX = 0, joystickOriginY = 0;
+  const JOYSTICK_MAX_RADIUS = 55;
+
+  function joystickStart(x, y, id) {
+    joystickActive = true;
+    joystickTouchId = id;
+    joystickOriginX = x;
+    joystickOriginY = y;
+    joystickBaseEl.style.display = 'block';
+    joystickBaseEl.style.left = (x - 55) + 'px';
+    joystickBaseEl.style.top = (y - 55) + 'px';
+    joystickStickEl.style.left = '55px';
+    joystickStickEl.style.top = '55px';
+  }
+  function joystickMove(x, y) {
+    if (!joystickActive) return;
+    let dx = x - joystickOriginX;
+    let dy = y - joystickOriginY;
+    const dist = Math.hypot(dx, dy);
+    if (dist > JOYSTICK_MAX_RADIUS) {
+      dx = (dx / dist) * JOYSTICK_MAX_RADIUS;
+      dy = (dy / dist) * JOYSTICK_MAX_RADIUS;
+    }
+    joystickStickEl.style.left = (55 + dx) + 'px';
+    joystickStickEl.style.top = (55 + dy) + 'px';
+    // -1..1 normalize: ileri/geri (z) = -dy yönü (yukarı sürükleme = ileri)
+    touchMove.x = dx / JOYSTICK_MAX_RADIUS;
+    touchMove.z = -dy / JOYSTICK_MAX_RADIUS;
+  }
+  function joystickEnd() {
+    joystickActive = false;
+    joystickTouchId = null;
+    joystickBaseEl.style.display = 'none';
+    touchMove.x = 0;
+    touchMove.z = 0;
+  }
+
+  joystickZoneEl.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (joystickActive) return;
+    const t = e.changedTouches[0];
+    joystickStart(t.clientX, t.clientY, t.identifier);
+  }, { passive: false });
+  joystickZoneEl.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === joystickTouchId) joystickMove(t.clientX, t.clientY);
+    }
+  }, { passive: false });
+  joystickZoneEl.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === joystickTouchId) joystickEnd();
+    }
+  }, { passive: false });
+  joystickZoneEl.addEventListener('touchcancel', joystickEnd);
+
+  // ---------- Bakış alanı (sağ alan) — sürükleyerek kamera döndür ----------
+  let lookTouchId = null;
+  let lookLastX = 0, lookLastY = 0;
+
+  lookZoneEl.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (lookTouchId !== null) return;
+    const t = e.changedTouches[0];
+    lookTouchId = t.identifier;
+    lookLastX = t.clientX;
+    lookLastY = t.clientY;
+  }, { passive: false });
+  lookZoneEl.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    if (UI.isDialogueOpen() || UI.isBigMapOpen()) return;
+    for (const t of e.changedTouches) {
+      if (t.identifier === lookTouchId) {
+        const dx = t.clientX - lookLastX;
+        const dy = t.clientY - lookLastY;
+        gameState.player.yaw -= dx * 0.0042;
+        gameState.player.pitch -= dy * 0.0042;
+        gameState.player.pitch = Math.max(-1.1, Math.min(1.1, gameState.player.pitch));
+        lookLastX = t.clientX;
+        lookLastY = t.clientY;
+      }
+    }
+  }, { passive: false });
+  function lookEnd(e) {
+    for (const t of e.changedTouches) {
+      if (t.identifier === lookTouchId) lookTouchId = null;
+    }
+  }
+  lookZoneEl.addEventListener('touchend', lookEnd);
+  lookZoneEl.addEventListener('touchcancel', lookEnd);
+
+  // ---------- Zıpla butonu ----------
+  function jumpPress(e) {
+    e.preventDefault();
+    btnJumpEl.classList.add('pressed');
+    jumpRequested = true;
+  }
+  function jumpRelease(e) {
+    e.preventDefault();
+    btnJumpEl.classList.remove('pressed');
+  }
+  btnJumpEl.addEventListener('touchstart', jumpPress, { passive: false });
+  btnJumpEl.addEventListener('touchend', jumpRelease, { passive: false });
+  btnJumpEl.addEventListener('touchcancel', jumpRelease, { passive: false });
+
+  // ---------- Etkileşim butonu (E) ----------
+  btnInteractEl.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (gameStarted && !gameOver && !UI.isBigMapOpen()) tryInteract();
+  }, { passive: false });
+
+  // ---------- Harita butonu (M) ----------
+  mobileMapBtnEl.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (gameStarted && !gameOver) UI.toggleBigMap(gameState);
+  }, { passive: false });
+
+  // ---------- Yeniden başlat butonu (R) ----------
+  mobileMenuBtnEl.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (gameStarted) restartGame();
+  }, { passive: false });
+
+  // Büyük harita açıkken dokunarak kapatma
+  document.getElementById('bigMapWrap').addEventListener('touchstart', (e) => {
+    if (e.target.id === 'bigMapWrap' || e.target.id === 'bigMapHint') {
+      UI.closeBigMap();
+    }
+  });
+
+  // ============================================================
+  // ETKİLEŞİM (E tuşu) — en yakın NPC veya hatıra
+  // ============================================================
+
+  let nearestInteractable = null; // {type:'npc'|'memory', id}
+
+  function tryInteract() {
+    if (!nearestInteractable) return;
+    if (nearestInteractable.type === 'npc') {
+      talkToNpc(nearestInteractable.id);
+    } else if (nearestInteractable.type === 'memory') {
+      collectMemory(nearestInteractable.id);
+    }
+  }
+
+  function collectMemory(id) {
+    const m = memoryMeshes[id];
+    if (!m || m.collected) return;
+    m.collected = true;
+    m.group.visible = false;
+    gameState.collectedMemories.add(id);
+    UI.showToast('Hatıra bulundu: ' + m.def.label);
+    refreshStatsPanel();
+    if (gameState.collectedMemories.size === 1) unlockAchievement('ach_ilk_hatira');
+    if (gameState.collectedMemories.size >= TOTAL_MEMORIES) unlockAchievement('ach_tum_hatiralar');
+  }
+
+  function updateNearestInteractable() {
+    let best = null;
+    let bestDist = 2.6;
+
+    QUESTS_DATA.NPCS.forEach(npc => {
+      const dx = gameState.player.pos.x - npc.x;
+      const dz = gameState.player.pos.z - npc.z;
+      const d = Math.hypot(dx, dz);
+      if (d < bestDist) { bestDist = d; best = { type: 'npc', id: npc.id, label: npcInstances[npc.id].def.name }; }
+    });
+
+    WORLD.MEMORIES.forEach(m => {
+      if (gameState.collectedMemories.has(m.id)) return;
+      const dx = gameState.player.pos.x - m.x;
+      const dz = gameState.player.pos.z - m.z;
+      const d = Math.hypot(dx, dz);
+      if (d < bestDist) { bestDist = d; best = { type: 'memory', id: m.id, label: m.label }; }
+    });
+
+    nearestInteractable = best;
+    if (best) {
+      UI.setInteractPrompt(true, best.type === 'npc' ? ('E — ' + best.label + ' ile konuş') : ('E — ' + best.label + ' al'));
+    } else {
+      UI.setInteractPrompt(false);
+    }
+
+    // NPC üstü halkalar
+    QUESTS_DATA.NPCS.forEach(npc => {
+      const inst = npcInstances[npc.id];
+      inst.ring.visible = (best && best.type === 'npc' && best.id === npc.id);
+    });
+  }
+
+  // ============================================================
+  // ÇARPIŞMA / HAREKET
+  // ============================================================
+
+  const GRAVITY = -24;
+  const JUMP_SPEED = 8.6;
+  const MOVE_SPEED = 7.2;
+
+  function resolveBuildingCollision(pos) {
+    // AABB benzeri basit çarpışma: oyuncu binaların footprint kutusuna girmesin (rotasyonu kabaca hesaba kat)
+    for (const c of buildingColliders) {
+      const dx = pos.x - c.x;
+      const dz = pos.z - c.z;
+      // basit eksen hizalı yaklaşım (rotasyon ihmal edilebilir küçük açı farklarında yeterli)
+      const cos = Math.cos(-c.ry), sin = Math.sin(-c.ry);
+      const lx = dx * cos - dz * sin;
+      const lz = dx * sin + dz * cos;
+      const hw = c.w/2, hd = c.d/2;
+      if (Math.abs(lx) < hw && Math.abs(lz) < hd) {
+        // En yakın kenara it
+        const overlapX = hw - Math.abs(lx);
+        const overlapZ = hd - Math.abs(lz);
+        if (overlapX < overlapZ) {
+          const push = (lx > 0 ? 1 : -1) * (hw + 0.05);
+          const wx = push * cos + lz * sin;
+          const wz = -push * sin + lz * cos;
+          pos.x = c.x + wx; pos.z = c.z + wz;
+        } else {
+          const push = (lz > 0 ? 1 : -1) * (hd + 0.05);
+          const wx = lx * cos + push * sin;
+          const wz = -lx * sin + push * cos;
+          pos.x = c.x + wx; pos.z = c.z + wz;
+        }
+      }
+    }
+  }
+
+  function getGroundHeight(pos) {
+    // Kale tepesi mi?
+    const dxk = pos.x - kaleCenter.x, dzk = pos.z - kaleCenter.z;
+    const distK = Math.hypot(dxk, dzk);
+    if (distK < kaleWallR * 0.95) {
+      return 5 + 2; // kale tepe platformu yüksekliği (buildKale: cyl topY-ish ~ 5, height 2 -> üst yüzey ~6)
+    }
+    return 0;
+  }
+
+  function isInsideKaleRing(pos) {
+    const dx = pos.x - kaleCenter.x, dz = pos.z - kaleCenter.z;
+    const dist = Math.hypot(dx, dz);
+    return dist < kaleWallR + 1.0 && dist > kaleWallR - 1.0;
+  }
+
+  function angleFromKaleCenter(pos) {
+    const dx = pos.x - kaleCenter.x, dz = pos.z - kaleCenter.z;
+    return Math.atan2(dz, dx);
+  }
+
+  function resolveKaleWallCollision(pos) {
+    const dx = pos.x - kaleCenter.x, dz = pos.z - kaleCenter.z;
+    const dist = Math.hypot(dx, dz);
+    const onTop = dist < kaleWallR * 0.95;
+    if (onTop) return; // tepedeyse duvar çarpışması yok
+
+    if (dist > kaleWallR - 1.2 && dist < kaleWallR + 1.2) {
+      // Girişe yakın mı? (açı farkı küçükse geçişe izin ver)
+      const ang = angleFromKaleCenter(pos);
+      let diff = Math.abs(ang - kaleEntranceAngle);
+      if (diff > Math.PI) diff = Math.PI*2 - diff;
+      const gateHalfWidth = 0.32; // radyan
+      if (diff < gateHalfWidth && dist < kaleWallR + 1.2) {
+        return; // girişten geçişe izin
+      }
+      // Duvara çarptır: en yakın güvenli mesafeye it
+      if (dist < kaleWallR) {
+        const k = (kaleWallR - 1.25) / dist;
+        pos.x = kaleCenter.x + dx * k;
+        pos.z = kaleCenter.z + dz * k;
+      } else {
+        const k = (kaleWallR + 1.25) / dist;
+        pos.x = kaleCenter.x + dx * k;
+        pos.z = kaleCenter.z + dz * k;
+      }
+    }
+  }
+
+  function updatePlayer(dt) {
+    const p = gameState.player;
+    const forward = new THREE.Vector3(Math.sin(p.yaw), 0, Math.cos(p.yaw)).multiplyScalar(-1);
+    const right = new THREE.Vector3(Math.sin(p.yaw + Math.PI/2), 0, Math.cos(p.yaw + Math.PI/2)).multiplyScalar(-1);
+
+    let mx = 0, mz = 0;
+    if (!UI.isDialogueOpen() && !UI.isBigMapOpen()) {
+      if (keys['KeyW']) { mx += forward.x; mz += forward.z; }
+      if (keys['KeyS']) { mx -= forward.x; mz -= forward.z; }
+      if (keys['KeyA']) { mx -= right.x; mz -= right.z; }
+      if (keys['KeyD']) { mx += right.x; mz += right.z; }
+
+      // Dokunmatik joystick girdisi (analog, klavyeyle toplanır)
+      if (touchMove.x !== 0 || touchMove.z !== 0) {
+        mx += forward.x * touchMove.z + right.x * touchMove.x;
+        mz += forward.z * touchMove.z + right.z * touchMove.x;
+      }
+    }
+    const len = Math.hypot(mx, mz);
+    if (len > 0.001) { mx /= len; mz /= len; }
+
+    const ctrl = p.grounded ? 1 : 0.4;
+    p.vel.x = THREE.MathUtils.lerp(p.vel.x, mx * MOVE_SPEED, ctrl * 0.3);
+    p.vel.z = THREE.MathUtils.lerp(p.vel.z, mz * MOVE_SPEED, ctrl * 0.3);
+
+    const wantsJump = keys['Space'] || jumpRequested;
+    if (wantsJump && p.grounded && !UI.isDialogueOpen() && !UI.isBigMapOpen()) {
+      p.vel.y = JUMP_SPEED;
+      p.grounded = false;
+    }
+    jumpRequested = false;
+
+    p.vel.y += GRAVITY * dt;
+
+    p.pos.x += p.vel.x * dt;
+    p.pos.z += p.vel.z * dt;
+    p.pos.y += p.vel.y * dt;
+
+    resolveBuildingCollision(p.pos);
+    resolveKaleWallCollision(p.pos);
+
+    const groundY = getGroundHeight(p.pos) + p.height;
+    if (p.pos.y <= groundY) {
+      const wasAirborne = !p.grounded;
+      const fallSpeed = p.vel.y;
+      p.pos.y = groundY;
+      p.vel.y = 0;
+      p.grounded = true;
+      if (wasAirborne && fallSpeed < -14) {
+        unlockAchievement('ach_dusuk');
+      }
+      const onTopNow = (groundY > 3);
+      if (onTopNow && !gameState.onKaleTop) {
+        gameState.onKaleTop = true;
+        unlockAchievement('ach_kale_tepe');
+        UI.showToast('Kalenin tepesindesin.');
+      }
+    } else {
+      p.grounded = false;
+    }
+
+    // Dünya sınırı dışına / büyük bir boşluğa düşme -> reset
+    if (p.pos.y < -15) {
+      gameState.hasFallen = true;
+      respawnPlayer();
+    }
+
+    // Kamera
+    camera.position.set(p.pos.x, p.pos.y, p.pos.z);
+    const lookDir = new THREE.Vector3(
+      Math.sin(p.yaw) * Math.cos(p.pitch),
+      Math.sin(p.pitch),
+      Math.cos(p.yaw) * Math.cos(p.pitch)
+    ).multiplyScalar(-1);
+    camera.lookAt(p.pos.x + lookDir.x, p.pos.y + lookDir.y, p.pos.z + lookDir.z);
+  }
+
+  function respawnPlayer() {
+    gameState.player.pos.set(0, 1.7, 18);
+    gameState.player.vel.set(0, 0, 0);
+    UI.showToast('Düştün, meydana geri döndün.');
+  }
+
+  // ============================================================
+  // DÜNYA ANİMASYONU (NPC bobbing, hatıra parıltısı, bayrak)
+  // ============================================================
+
+  function animateWorld(t) {
+    Object.values(npcInstances).forEach(inst => {
+      inst.model.userData.bodyGroup.position.y = Math.sin(t * 1.2 + inst.bobPhase) * 0.015;
+      inst.ring.rotation.z += 0.01;
+    });
+    Object.values(memoryMeshes).forEach(m => {
+      if (m.collected) return;
+      m.glow.rotation.y += 0.03;
+      m.glow.position.y = 0.75 + Math.sin(t * 2 + 1) * 0.08;
+    });
+  }
+
+  // ============================================================
+  // GAME LIFECYCLE
+  // ============================================================
+
+  let gameStarted = false;
+  let gameOver = false;
+
+  const startScreen = document.getElementById('startScreen');
+  const deathScreen = document.getElementById('deathScreen');
+  const hud = document.getElementById('hud');
+  const minimapWrap = document.getElementById('minimapWrap');
+  const crosshair = document.getElementById('crosshair');
+  const pauseHint = document.getElementById('pauseHint');
+  const fade = document.getElementById('fade');
+
+  function startGame() {
+    gameStarted = true;
+    gameOver = false;
+    startScreen.style.display = 'none';
+    hud.style.display = 'flex';
+    minimapWrap.style.display = 'block';
+    pauseHint.style.display = 'block';
+    refreshQuestPanel();
+    refreshStatsPanel();
+    if (isTouchDevice) {
+      enableTouchUI();
+      crosshair.style.display = 'none';
+      minimapWrap.classList.add('shifted');
+    } else {
+      crosshair.style.display = 'block';
+      canvas.requestPointerLock();
+    }
+  }
+
+  function restartGame() {
+    fade.style.opacity = '1';
+    setTimeout(() => {
+      gameState.player.pos.set(0, 1.7, 18);
+      gameState.player.vel.set(0,0,0);
+      gameState.player.yaw = Math.PI;
+      gameState.player.pitch = -0.08;
+      gameState.questProgress = {};
+      gameState.talkedTo.clear();
+      gameState.collectedMemories.clear();
+      gameState.unlockedAchievements.clear();
+      gameState.onKaleTop = false;
+      Object.values(memoryMeshes).forEach(m => { m.collected = false; m.group.visible = true; });
+      UI.closeDialogue();
+      UI.closeBigMap();
+      refreshQuestPanel();
+      refreshStatsPanel();
+      deathScreen.style.display = 'none';
+      gameOver = false;
+      if (!gameStarted) startGame();
+      fade.style.opacity = '0';
+    }, 500);
+  }
+
+  startScreen.addEventListener('click', startGame);
+  startScreen.addEventListener('touchend', (e) => { e.preventDefault(); startGame(); });
+  deathScreen.addEventListener('click', restartGame);
+  deathScreen.addEventListener('touchend', (e) => { e.preventDefault(); restartGame(); });
+
+  // ---------- Resize ----------
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // ============================================================
+  // ANA DÖNGÜ
+  // ============================================================
+
+  const clock = new THREE.Clock();
+  function loop() {
+    requestAnimationFrame(loop);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const t = clock.elapsedTime;
+
+    animateWorld(t);
+
+    if (gameStarted && !gameOver) {
+      updatePlayer(dt);
+      updateNearestInteractable();
+      UI.renderMinimap(gameState);
+      if (UI.isBigMapOpen()) UI.renderBigMap(gameState);
+    }
+
+    renderer.render(scene, camera);
+  }
+  loop();
+
+})();
+
+
+</script>
+</body>
+  </html>
